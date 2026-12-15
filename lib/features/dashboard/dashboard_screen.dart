@@ -152,8 +152,6 @@ class DashboardScreen extends ConsumerWidget {
             final primaryColumn = Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                header,
-                const SizedBox(height: AppSpacing.xl),
                 _BalanceCard(
                   total: total,
                   walletCount: activeWallets.length,
@@ -192,6 +190,8 @@ class DashboardScreen extends ConsumerWidget {
                     AppSpacing.xxxl,
                   ),
                   children: [
+                    header,
+                    const SizedBox(height: AppSpacing.xl),
                     if (wide)
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
