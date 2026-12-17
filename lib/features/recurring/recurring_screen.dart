@@ -120,6 +120,7 @@ class RecurringScreen extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final rulesAsync = ref.watch(recurringRulesProvider);
     final due = ref.watch(recurringDueProvider).value ?? const <RecurringDue>[];
+    final autoPost = ref.watch(autoPostRecurringProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Transaksi Berulang')),
@@ -225,9 +226,14 @@ class RecurringScreen extends ConsumerWidget {
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
-                        'Transaksi tidak dibuat otomatis. Jadwal yang terlewat, '
-                        'misalnya karena aplikasi lama tidak dibuka, akan dibuat '
-                        'sekaligus setelah kamu mengonfirmasi.',
+                        autoPost
+                            ? 'Catat otomatis aktif. Jadwal yang jatuh tempo '
+                                  'dibuat saat aplikasi dibuka, termasuk jadwal '
+                                  'yang terlewat.'
+                            : 'Transaksi tidak dibuat otomatis. Jadwal yang '
+                                  'terlewat, misalnya karena aplikasi lama tidak '
+                                  'dibuka, akan dibuat sekaligus setelah kamu '
+                                  'mengonfirmasi.',
                         style: text.bodySmall,
                       ),
                     ),

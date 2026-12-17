@@ -58,6 +58,24 @@ List<DateTime> recurringDueDates({
   return dates;
 }
 
+/// Posts every due occurrence of every active schedule. Used when the user
+/// turns on automatic posting, so missed schedules catch up on app open.
+/// Each rule is posted in its own transaction, so a failure on one rule does
+/// not roll back the others.
+Future<int> autoPostDueRecurring(
+  AppDatabase db, {
+  DateTime? through,
+}) async {
+  final limit = through ?? DateTime.now();
+  final rules = await db.watchRecurringTransactions().first;
+  var total = 0;
+  for (final rule in rules) {
+    if (!rule.active) continue;
+    total += await db.postRecurringDue(rule, through: limit);
+  }
+  return total;
+}
+
 extension RecurringDatabase on AppDatabase {
   /// Creates one transaction per due occurrence of [rule] and advances the
   /// schedule in the same database transaction, so a schedule can never be

@@ -8,6 +8,8 @@ import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/app_lock.dart';
 import '../../core/auth.dart';
+import '../../core/cloud_sync.dart';
+import '../../core/currencies.dart';
 import '../../core/backup.dart';
 import '../../core/csv_import.dart';
 import '../../core/db/database.dart';
@@ -32,9 +34,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final wallets = ref.watch(activeWalletsProvider).value?.length ?? 0;
     final categories = ref.watch(activeCategoryProvider).length;
     final lockEnabled = ref.watch(appLockProvider).isEnabled;
+    final biometricEnabled = ref.watch(appLockProvider).biometricEnabled;
     final auth = ref.watch(authServiceProvider);
     final loginEnabled = auth.isEnabled;
     final reduceMotion = ref.watch(reduceMotionProvider);
+    final autoPostRecurring = ref.watch(autoPostRecurringProvider);
+    final primaryCurrency = ref.watch(primaryCurrencyProvider);
+    final rates = ref.watch(exchangeRatesProvider);
+    final language = ref.watch(languageProvider);
+    final notificationPrefs = ref.watch(notificationPrefsProvider);
+    final textScale = ref.watch(textScaleProvider);
+
+    final syncService = CloudSyncService(
+      db: ref.read(databaseProvider),
+      prefs: ref.read(sharedPreferencesProvider),
+    );
+    final syncReady = syncService.canSync;
 
     final themeLabel = switch (themeMode) {
       ThemeMode.light => 'Terang',
@@ -60,7 +75,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 color: palette.primary,
                 title: 'Mata Uang Utama',
                 subtitle: 'Standar laporan & perhitungan saldo',
-                trailing: _ValueTrailing(palette: palette, value: 'IDR (Rp)'),
+                trailing: _ValueTrailing(
+                  palette: palette,
+                  value:
+                      '$primaryCurrency (${currencyInfo(primaryCurrency).symbol.trim()})',
+                  chevron: true,
+                ),
+                onTap: () => _pickCurrency(context, ref, primaryCurrency),
+              ),
+              _SettingsTile(
+                icon: Icons.currency_exchange,
+                color: palette.warning,
+                title: 'Kurs Mata Uang',
+                subtitle: rates.isEmpty
+                    ? 'Atur nilai tukar untuk dompet mata uang asing'
+                    : '${rates.length} kurs tersimpan',
+                trailing: _ValueTrailing(
+                  palette: palette,
+                  value: 'Atur',
+                  chevron: true,
+                ),
+                onTap: () => _showRates(context, ref),
               ),
               _SettingsTile(
                 icon: Icons.category_outlined,
@@ -153,6 +188,77 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 onTap: () => _pickTheme(context, ref, themeMode),
               ),
               _SettingsTile(
+                icon: Icons.language_outlined,
+                color: palette.primary,
+                title: 'Bahasa',
+                subtitle: 'Bahasa aplikasi dan format tanggal',
+                trailing: _ValueTrailing(
+                  palette: palette,
+                  value: language == 'en' ? 'English' : 'Indonesia',
+                  chevron: true,
+                ),
+                onTap: () => _pickLanguage(context, ref, language),
+              ),
+              _SettingsTile(
+                icon: Icons.notifications_outlined,
+                color: palette.warning,
+                title: 'Peringatan Anggaran',
+                subtitle: 'Beri tahu saat anggaran mendekati atau melewati batas',
+                trailing: Switch(
+                  value: notificationPrefs.budget,
+                  onChanged: (_) => ref
+                      .read(notificationPrefsProvider.notifier)
+                      .toggleBudget(),
+                ),
+                onTap: () => ref
+                    .read(notificationPrefsProvider.notifier)
+                    .toggleBudget(),
+              ),
+              _SettingsTile(
+                icon: Icons.repeat_on_outlined,
+                color: palette.warning,
+                title: 'Pengingat Transaksi Berulang',
+                subtitle: 'Beri tahu saat ada jadwal yang jatuh tempo',
+                trailing: Switch(
+                  value: notificationPrefs.recurring,
+                  onChanged: (_) => ref
+                      .read(notificationPrefsProvider.notifier)
+                      .toggleRecurring(),
+                ),
+                onTap: () => ref
+                    .read(notificationPrefsProvider.notifier)
+                    .toggleRecurring(),
+              ),
+              _SettingsTile(
+                icon: Icons.autorenew,
+                color: palette.primary,
+                title: 'Catat Otomatis Berulang',
+                subtitle: autoPostRecurring
+                    ? 'Transaksi berulang yang jatuh tempo dibuat otomatis saat aplikasi dibuka.'
+                    : 'Transaksi berulang dibuat setelah kamu mengonfirmasi.',
+                trailing: Switch(
+                  value: autoPostRecurring,
+                  onChanged: (_) =>
+                      ref.read(autoPostRecurringProvider.notifier).toggle(),
+                ),
+                onTap: () =>
+                    ref.read(autoPostRecurringProvider.notifier).toggle(),
+              ),
+              _SettingsTile(
+                icon: Icons.format_size,
+                color: palette.primary,
+                title: 'Perbesar Teks',
+                subtitle: textScale > 1.0
+                    ? 'Aktif. Teks ditampilkan 30% lebih besar.'
+                    : 'Perbesar teks agar lebih mudah dibaca',
+                trailing: Switch(
+                  value: textScale > 1.0,
+                  onChanged: (_) =>
+                      ref.read(textScaleProvider.notifier).toggle(),
+                ),
+                onTap: () => ref.read(textScaleProvider.notifier).toggle(),
+              ),
+              _SettingsTile(
                 icon: Icons.motion_photos_off_outlined,
                 color: palette.textSecondary,
                 title: 'Kurangi Gerakan',
@@ -180,6 +286,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 onTap: () => lockEnabled
                     ? _disableLock(context, ref)
                     : _enableLock(context, ref),
+              ),
+              _SettingsTile(
+                icon: Icons.fingerprint,
+                color: palette.primary,
+                title: 'Buka dengan Biometrik',
+                subtitle: !lockEnabled
+                    ? 'Aktifkan Kunci Aplikasi terlebih dahulu'
+                    : biometricEnabled
+                    ? 'Aktif. Gunakan sidik jari atau wajah saat aplikasi dibuka.'
+                    : 'Gunakan sidik jari atau wajah untuk membuka aplikasi',
+                trailing: Switch(
+                  value: biometricEnabled,
+                  onChanged: lockEnabled
+                      ? (value) => _toggleBiometric(context, ref, value)
+                      : null,
+                ),
+                onTap: lockEnabled
+                    ? () => _toggleBiometric(context, ref, !biometricEnabled)
+                    : null,
               ),
               _SettingsTile(
                 icon: Icons.visibility_off_outlined,
@@ -225,6 +350,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   color: palette.income,
                   icon: Icons.check,
                 ),
+              ),
+              _SettingsTile(
+                icon: Icons.handshake_outlined,
+                color: palette.warning,
+                title: 'Hutang & Piutang',
+                subtitle: 'Catat uang yang dipinjam atau dipinjamkan',
+                trailing: const Icon(Icons.chevron_right, size: 18),
+                onTap: () => context.push('/debts'),
+              ),
+              _SettingsTile(
+                icon: Icons.family_restroom_outlined,
+                color: palette.warning,
+                title: 'Anggaran Bersama',
+                subtitle: 'Kelola anggota rumah tangga dan pengeluaran bersama',
+                trailing: const Icon(Icons.chevron_right, size: 18),
+                onTap: () => context.push('/household'),
+              ),
+              _SettingsTile(
+                icon: Icons.trending_up,
+                color: palette.primary,
+                title: 'Investasi',
+                subtitle: 'Pantau modal dan nilai aset investasi',
+                trailing: const Icon(Icons.chevron_right, size: 18),
+                onTap: () => context.push('/investments'),
               ),
               _SettingsTile(
                 icon: Icons.savings_outlined,
@@ -293,6 +442,54 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 subtitle: 'Impor dari file CSV aplikasi atau rekening bank',
                 trailing: const Icon(Icons.chevron_right, size: 18),
                 onTap: () => _importCsv(context, ref),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xxl),
+          _SettingsGroup(
+            title: 'Sinkronisasi Cloud',
+            children: [
+              _SettingsTile(
+                icon: Icons.cloud_outlined,
+                color: palette.primary,
+                title: 'Cloud Sync (Supabase)',
+                subtitle: syncReady
+                    ? 'Akun siap. Data dapat disinkronkan antar perangkat.'
+                    : !syncService.isConfigured
+                    ? 'Isi SUPABASE_URL dan SUPABASE_ANON_KEY di file .env (wajib https).'
+                    : 'Masuk dengan akun Supabase agar data dapat disinkronkan.',
+                trailing: AppPill(
+                  label: syncReady ? 'Siap' : 'Belum aktif',
+                  color: syncReady ? palette.income : palette.warning,
+                  icon: syncReady
+                      ? Icons.cloud_done_outlined
+                      : Icons.cloud_off_outlined,
+                ),
+              ),
+              _SettingsTile(
+                icon: Icons.sync,
+                color: palette.primary,
+                title: 'Sinkronkan Sekarang',
+                subtitle:
+                    'Ambil versi terbaru di antara data lokal dan cloud',
+                trailing: const Icon(Icons.chevron_right, size: 18),
+                onTap: () => _syncNow(context, ref),
+              ),
+              _SettingsTile(
+                icon: Icons.cloud_upload_outlined,
+                color: palette.income,
+                title: 'Unggah ke Cloud',
+                subtitle: 'Kirim salinan data lokal ke akun Supabase',
+                trailing: const Icon(Icons.chevron_right, size: 18),
+                onTap: () => _syncUpload(context, ref),
+              ),
+              _SettingsTile(
+                icon: Icons.cloud_download_outlined,
+                color: palette.warning,
+                title: 'Unduh dari Cloud',
+                subtitle: 'Ganti data lokal dengan data terakhir di cloud',
+                trailing: const Icon(Icons.chevron_right, size: 18),
+                onTap: () => _syncDownload(context, ref),
               ),
             ],
           ),
@@ -411,6 +608,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     showAppSnackBar(context, 'Kunci aplikasi aktif.');
   }
 
+  Future<void> _toggleBiometric(
+    BuildContext context,
+    WidgetRef ref,
+    bool enable,
+  ) async {
+    final lock = ref.read(appLockProvider);
+    if (!enable) {
+      await lock.disableBiometric();
+      if (!context.mounted) return;
+      setState(() {});
+      showAppSnackBar(context, 'Biometrik dimatikan.');
+      return;
+    }
+    final ok = await lock.enableBiometric();
+    if (!context.mounted) return;
+    setState(() {});
+    showAppSnackBar(
+      context,
+      ok
+          ? 'Biometrik diaktifkan.'
+          : 'Biometrik tidak tersedia di perangkat ini atau dibatalkan.',
+      error: !ok,
+    );
+  }
+
   Future<void> _disableLock(BuildContext context, WidgetRef ref) async {
     final lock = ref.read(appLockProvider);
     final pin = await showDialog<String>(
@@ -485,6 +707,152 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           : 'Tidak ada transaksi yang diimpor. Periksa kolom tanggal, '
                 'keterangan, dan nominal di file.',
       error: result.imported == 0,
+    );
+  }
+
+  Future<void> _pickCurrency(
+    BuildContext context,
+    WidgetRef ref,
+    String current,
+  ) async {
+    final palette = context.palette;
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      constraints: context.sheetConstraints,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.page,
+            0,
+            AppSpacing.page,
+            AppSpacing.lg,
+          ),
+          children: [
+            Text('Mata Uang Utama', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: AppSpacing.sm),
+            for (final currency in appCurrencies)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  Icons.payments_outlined,
+                  color: palette.textSecondary,
+                ),
+                title: Text('${currency.code} · ${currency.name}'),
+                subtitle: Text('Simbol ${currency.symbol.trim()}'),
+                trailing: currency.code == current
+                    ? Icon(Icons.check_circle, color: palette.primary)
+                    : null,
+                onTap: () => Navigator.of(sheetContext).pop(currency.code),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (chosen == null) return;
+    ref.read(primaryCurrencyProvider.notifier).setCode(chosen);
+    if (!context.mounted) return;
+    showAppSnackBar(context, 'Mata uang utama: $chosen.');
+  }
+
+  Future<void> _showRates(BuildContext context, WidgetRef ref) {
+    return showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      constraints: context.sheetConstraints,
+      builder: (_) => const _RatesSheet(),
+    );
+  }
+
+  CloudSyncService _cloudSync(WidgetRef ref) => CloudSyncService(
+    db: ref.read(databaseProvider),
+    prefs: ref.read(sharedPreferencesProvider),
+  );
+
+  Future<void> _syncNow(BuildContext context, WidgetRef ref) async {
+    final result = await _cloudSync(ref).syncNow();
+    if (!context.mounted) return;
+    setState(() {});
+    showAppSnackBar(context, result.message, error: !result.ok);
+  }
+
+  Future<void> _syncUpload(BuildContext context, WidgetRef ref) async {
+    final result = await _cloudSync(ref).upload();
+    if (!context.mounted) return;
+    setState(() {});
+    showAppSnackBar(context, result.message, error: !result.ok);
+  }
+
+  Future<void> _syncDownload(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Unduh dari cloud?',
+      message:
+          'Data lokal akan diganti dengan data terakhir yang tersimpan di cloud '
+          'untuk akun ini.',
+      confirmLabel: 'Unduh',
+      destructive: false,
+    );
+    if (!confirmed) return;
+    final result = await _cloudSync(ref).download();
+    if (!context.mounted) return;
+    setState(() {});
+    showAppSnackBar(context, result.message, error: !result.ok);
+  }
+
+  Future<void> _pickLanguage(
+    BuildContext context,
+    WidgetRef ref,
+    String current,
+  ) async {
+    final palette = context.palette;
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      constraints: context.sheetConstraints,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.page,
+            0,
+            AppSpacing.page,
+            AppSpacing.lg,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Bahasa', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: AppSpacing.sm),
+              for (final option in const [
+                ('id', 'Indonesia'),
+                ('en', 'English'),
+              ])
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    Icons.translate_outlined,
+                    color: palette.textSecondary,
+                  ),
+                  title: Text(option.$2),
+                  trailing: option.$1 == current
+                      ? Icon(Icons.check_circle, color: palette.primary)
+                      : null,
+                  onTap: () => Navigator.of(sheetContext).pop(option.$1),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (chosen == null) return;
+    ref.read(languageProvider.notifier).setLanguage(chosen);
+    if (!context.mounted) return;
+    showAppSnackBar(
+      context,
+      chosen == 'en' ? 'Language: English.' : 'Bahasa: Indonesia.',
     );
   }
 
@@ -762,6 +1130,129 @@ class _AccountDialogState extends State<_AccountDialog> {
         ),
         FilledButton(onPressed: _submit, child: const Text('Simpan')),
       ],
+    );
+  }
+}
+
+class _RatesSheet extends ConsumerStatefulWidget {
+  const _RatesSheet();
+
+  @override
+  ConsumerState<_RatesSheet> createState() => _RatesSheetState();
+}
+
+class _RatesSheetState extends ConsumerState<_RatesSheet> {
+  final Map<String, TextEditingController> _controllers = {};
+  late final String _primary;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _primary = ref.read(primaryCurrencyProvider);
+    final rates = ref.read(exchangeRatesProvider);
+    for (final currency in appCurrencies) {
+      if (currency.code == _primary) continue;
+      final value = rates[currency.code];
+      _controllers[currency.code] = TextEditingController(
+        text: value == null ? '' : _formatRate(value),
+      );
+    }
+  }
+
+  static String _formatRate(double value) {
+    if (value == value.roundToDouble()) return value.round().toString();
+    return value.toString();
+  }
+
+  @override
+  void dispose() {
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    final notifier = ref.read(exchangeRatesProvider.notifier);
+    for (final entry in _controllers.entries) {
+      final raw = entry.value.text.trim().replaceAll(',', '.');
+      final rate = double.tryParse(raw);
+      if (rate == null || rate <= 0) {
+        await notifier.setRate(entry.key, 0);
+      } else {
+        await notifier.setRate(entry.key, rate);
+      }
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop();
+    showAppSnackBar(context, 'Kurs mata uang disimpan.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final palette = context.palette;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.page,
+          AppSpacing.xs,
+          AppSpacing.page,
+          AppSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Kurs Mata Uang', style: text.titleLarge),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Isi berapa $_primary untuk 1 unit mata uang asing. '
+                'Kosongkan jika tidak dipakai.',
+                style: text.bodySmall,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              for (final currency in appCurrencies)
+                if (currency.code != _primary) ...[
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 84,
+                        child: Text(
+                          currency.code,
+                          style: text.titleMedium?.copyWith(
+                            color: palette.textPrimary,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: TextField(
+                          controller: _controllers[currency.code],
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: 'Kurs ke $_primary',
+                            suffixText: _primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                ],
+              const SizedBox(height: AppSpacing.sm),
+              FilledButton(
+                onPressed: _saving ? null : _save,
+                child: Text(_saving ? 'Menyimpan…' : 'Simpan Kurs'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

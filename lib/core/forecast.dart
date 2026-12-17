@@ -1,3 +1,4 @@
+import 'currencies.dart';
 import 'db/database.dart';
 import 'format.dart';
 import 'reports.dart';
@@ -68,6 +69,7 @@ ForecastSummary buildForecast({
   required DateTime anchor,
   int historyMonths = forecastHistoryMonths,
   int projectionMonths = forecastProjectionMonths,
+  AmountConverter converter = noConversion,
 }) {
   final historyStart = DateTime(anchor.year, anchor.month - historyMonths, 1);
   final historyEnd = DateTime(anchor.year, anchor.month, 1);
@@ -81,10 +83,11 @@ ForecastSummary buildForecast({
     if (entry.kind == TransactionKind.transfer) continue;
     if (!historyRange.contains(entry.date)) continue;
     count++;
+    final amount = converter(entry.amount, item.wallet.currencyCode);
     if (entry.kind == TransactionKind.income) {
-      income += entry.amount;
+      income += amount;
     } else {
-      expense += entry.amount;
+      expense += amount;
     }
   }
 

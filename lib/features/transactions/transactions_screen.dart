@@ -504,9 +504,12 @@ class _ListSummaryCard extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.xs),
               Expanded(child: Text(label, style: text.titleMedium)),
-              AppPill(
-                label: '${items.length} transaksi',
-                color: palette.textSecondary,
+              const SizedBox(width: AppSpacing.sm),
+              Flexible(
+                child: AppPill(
+                  label: '${items.length} transaksi',
+                  color: palette.textSecondary,
+                ),
               ),
             ],
           ),

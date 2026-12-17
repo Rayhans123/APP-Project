@@ -1,3 +1,4 @@
+import 'currencies.dart';
 import 'db/database.dart';
 import 'reports.dart' show ReportRange;
 
@@ -107,6 +108,7 @@ List<BudgetProgress> computeBudgetProgress({
   required List<Category> categories,
   required List<TransactionDetails> transactions,
   required DateTime anchor,
+  AmountConverter converter = noConversion,
 }) {
   final categoryById = {
     for (final category in categories) category.id: category,
@@ -119,6 +121,7 @@ List<BudgetProgress> computeBudgetProgress({
         categoryById[budget.categoryId],
         transactions,
         anchor,
+        converter,
       ),
   ];
 }
@@ -128,6 +131,7 @@ BudgetProgress _progressFor(
   Category? category,
   List<TransactionDetails> transactions,
   DateTime anchor,
+  AmountConverter converter,
 ) {
   final window = budgetWindow(budget, anchor);
   final tag = budget.tag.trim().toLowerCase();
@@ -139,7 +143,7 @@ BudgetProgress _progressFor(
       if (entry.categoryId != budget.categoryId) continue;
       if (!window.contains(entry.date)) continue;
       if (tag.isNotEmpty && !transactionHasTag(entry.tags, tag)) continue;
-      spent += entry.amount;
+      spent += converter(entry.amount, item.wallet.currencyCode);
     }
   }
 

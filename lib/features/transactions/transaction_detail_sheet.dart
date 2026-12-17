@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/responsive.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
+import '../../core/attachments.dart';
 import '../../core/db/database.dart';
 import '../../core/format.dart';
 import '../../core/providers.dart';
@@ -44,6 +47,14 @@ class _TransactionDetailSheet extends ConsumerWidget {
         : isIncome
         ? palette.income
         : palette.expense;
+    final members = ref.watch(householdMembersProvider).value ?? const [];
+    String? memberName;
+    for (final member in members) {
+      if (member.id == entry.memberId) {
+        memberName = member.name;
+        break;
+      }
+    }
 
     return SafeArea(
       child: Padding(
@@ -67,6 +78,7 @@ class _TransactionDetailSheet extends ConsumerWidget {
               amount: entry.amount,
               style: text.displayLarge,
               color: amountColor,
+              currencyCode: details.wallet.currencyCode,
             ),
             const SizedBox(height: AppSpacing.xl),
             _DetailRow(
@@ -81,6 +93,8 @@ class _TransactionDetailSheet extends ConsumerWidget {
                   ? '${details.wallet.name} → ${details.toWallet?.name ?? '-'}'
                   : details.wallet.name,
             ),
+            if (memberName != null)
+              _DetailRow(label: 'Anggota', value: memberName),
             _DetailRow(label: 'Tanggal', value: formatDate(entry.date)),
             _DetailRow(
               label: 'Catatan',
@@ -128,6 +142,38 @@ class _TransactionDetailSheet extends ConsumerWidget {
                 style: text.bodySmall,
               ),
             ],
+            if (entry.attachmentPath.trim().isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.md),
+              Text('Lampiran bukti', style: text.bodyMedium),
+              const SizedBox(height: AppSpacing.sm),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.input),
+                child: Image.file(
+                  File(entry.attachmentPath),
+                  height: 200,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => AppCard(
+                    border: true,
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.broken_image_outlined,
+                          color: palette.textSecondary,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            'Gambar lampiran tidak dapat dibuka.',
+                            style: text.bodySmall,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpacing.xl),
             Row(
               children: [
@@ -145,6 +191,9 @@ class _TransactionDetailSheet extends ConsumerWidget {
                         await ref
                             .read(databaseProvider)
                             .deleteTransaction(entry.id);
+                        await AttachmentService.deleteIfExists(
+                          entry.attachmentPath,
+                        );
                         if (!context.mounted) return;
                         Navigator.of(context).pop();
                         showAppSnackBar(context, 'Transaksi dihapus.');

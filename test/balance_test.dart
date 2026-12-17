@@ -7,6 +7,7 @@ Wallet _wallet(int id, {int initialBalance = 0}) => Wallet(
   name: 'Dompet $id',
   type: WalletType.cash,
   initialBalance: initialBalance,
+  currencyCode: 'IDR',
   archived: false,
   createdAt: DateTime(2026, 1, 1),
 );
@@ -26,6 +27,7 @@ TransactionEntry _entry(
   date: DateTime(2026, 11, 25),
   note: '',
   tags: '',
+  attachmentPath: '',
   createdAt: DateTime(2026, 11, 25),
 );
 

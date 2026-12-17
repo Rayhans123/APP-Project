@@ -7,6 +7,12 @@ enum TransactionKind { income, expense, transfer }
 
 enum WalletType { cash, bank, ewallet, savings, other }
 
+/// A debt the user owes (payable) or is owed (receivable).
+enum DebtKind { receivable, payable }
+
+/// Category of an investment holding.
+enum InvestmentType { stock, mutualFund, crypto, gold, deposit, other }
+
 /// Recurrence of a category budget.
 enum BudgetPeriod { weekly, monthly, yearly }
 
@@ -20,6 +26,9 @@ class Wallets extends Table {
   TextColumn get iconKey => text().nullable()();
   IntColumn get initialBalance => integer().withDefault(const Constant(0))();
   IntColumn get colorValue => integer().nullable()();
+
+  /// ISO currency code of the wallet balance, e.g. `IDR` or `USD`.
+  TextColumn get currencyCode => text().withDefault(const Constant('IDR'))();
   BoolColumn get archived => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
@@ -44,6 +53,57 @@ class TransactionEntries extends Table {
   DateTimeColumn get date => dateTime()();
   TextColumn get note => text().withDefault(const Constant(''))();
   TextColumn get tags => text().withDefault(const Constant(''))();
+
+  /// Local file path of a receipt photo, or an empty string when none.
+  TextColumn get attachmentPath => text().withDefault(const Constant(''))();
+
+  /// Household member who recorded the transaction, when set.
+  IntColumn get memberId => integer().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+/// Money the user owes or is owed. The remaining amount is the original
+/// [amount] minus every payment in [DebtPayments].
+class Debts extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().withLength(min: 1, max: 80)();
+  IntColumn get kind => intEnum<DebtKind>()();
+  IntColumn get amount => integer()();
+  DateTimeColumn get dueDate => dateTime().nullable()();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  BoolColumn get archived => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+/// One payment towards a debt.
+class DebtPayments extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get debtId =>
+      integer().references(Debts, #id, onDelete: KeyAction.cascade)();
+  IntColumn get amount => integer()();
+  DateTimeColumn get date => dateTime()();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+/// An investment holding: money put in versus its current market value.
+class Investments extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().withLength(min: 1, max: 80)();
+  IntColumn get type => intEnum<InvestmentType>()();
+  IntColumn get investedAmount => integer()();
+  IntColumn get currentValue => integer()();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  BoolColumn get archived => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+/// A person in the household whose transactions feed the shared budgets.
+class HouseholdMembers extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().withLength(min: 1, max: 60)();
+  IntColumn get colorValue => integer().nullable()();
+  BoolColumn get archived => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
@@ -212,6 +272,10 @@ class WalletBalance {
     SavingsContributions,
     RecurringTransactions,
     TagRules,
+    Debts,
+    DebtPayments,
+    Investments,
+    HouseholdMembers,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -227,7 +291,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   /// Indexes used by wallet balances and the transaction history filters.
   Future<void> _createIndexes() async {
@@ -284,6 +348,18 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 7) {
         await _createIndexes();
+      }
+      if (from < 8) {
+        await m.createTable(debts);
+        await m.createTable(debtPayments);
+        await m.createTable(investments);
+        await m.createTable(householdMembers);
+        await m.addColumn(wallets, wallets.currencyCode);
+        await m.addColumn(
+          transactionEntries,
+          transactionEntries.attachmentPath,
+        );
+        await m.addColumn(transactionEntries, transactionEntries.memberId);
       }
     },
     beforeOpen: (details) async {
@@ -569,6 +645,107 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> deleteTagRule(int id) =>
       (delete(tagRules)..where((r) => r.id.equals(id))).go();
+
+  Stream<List<Debt>> watchDebts({bool includeArchived = false}) {
+    final query = select(debts)
+      ..where(
+        (d) =>
+            includeArchived ? const Constant(true) : d.archived.equals(false),
+      )
+      ..orderBy([(d) => OrderingTerm.asc(d.createdAt)]);
+    return query.watch();
+  }
+
+  Future<int> createDebt(DebtsCompanion entry) => into(debts).insert(entry);
+
+  Future<void> updateDebt(Debt debt) => update(debts).replace(debt);
+
+  Future<void> deleteDebt(int id) async {
+    await transaction(() async {
+      await (delete(debtPayments)..where((p) => p.debtId.equals(id))).go();
+      await (delete(debts)..where((d) => d.id.equals(id))).go();
+    });
+  }
+
+  Future<void> setDebtArchived(int id, bool archived) =>
+      (update(debts)..where((d) => d.id.equals(id))).write(
+        DebtsCompanion(archived: Value(archived)),
+      );
+
+  Stream<List<DebtPayment>> watchDebtPayments({int? debtId}) {
+    final query = select(debtPayments);
+    if (debtId != null) {
+      query.where((p) => p.debtId.equals(debtId));
+    }
+    query.orderBy([
+      (p) => OrderingTerm.desc(p.date),
+      (p) => OrderingTerm.desc(p.id),
+    ]);
+    return query.watch();
+  }
+
+  Future<int> addDebtPayment(DebtPaymentsCompanion entry) =>
+      into(debtPayments).insert(entry);
+
+  Future<void> deleteDebtPayment(int id) =>
+      (delete(debtPayments)..where((p) => p.id.equals(id))).go();
+
+  Stream<List<Investment>> watchInvestments({bool includeArchived = false}) {
+    final query = select(investments)
+      ..where(
+        (i) =>
+            includeArchived ? const Constant(true) : i.archived.equals(false),
+      )
+      ..orderBy([(i) => OrderingTerm.asc(i.createdAt)]);
+    return query.watch();
+  }
+
+  Future<int> createInvestment(InvestmentsCompanion entry) =>
+      into(investments).insert(entry);
+
+  Future<void> updateInvestment(Investment investment) =>
+      update(investments).replace(investment);
+
+  Future<void> deleteInvestment(int id) =>
+      (delete(investments)..where((i) => i.id.equals(id))).go();
+
+  Future<void> setInvestmentArchived(int id, bool archived) =>
+      (update(investments)..where((i) => i.id.equals(id))).write(
+        InvestmentsCompanion(archived: Value(archived)),
+      );
+
+  Stream<List<HouseholdMember>> watchHouseholdMembers({
+    bool includeArchived = false,
+  }) {
+    final query = select(householdMembers)
+      ..where(
+        (m) =>
+            includeArchived ? const Constant(true) : m.archived.equals(false),
+      )
+      ..orderBy([(m) => OrderingTerm.asc(m.createdAt)]);
+    return query.watch();
+  }
+
+  Future<int> createHouseholdMember(HouseholdMembersCompanion entry) =>
+      into(householdMembers).insert(entry);
+
+  Future<void> updateHouseholdMember(HouseholdMember member) =>
+      update(householdMembers).replace(member);
+
+  Future<void> deleteHouseholdMember(int id) async {
+    await transaction(() async {
+      await (update(transactionEntries)..where((t) => t.memberId.equals(id)))
+          .write(const TransactionEntriesCompanion(memberId: Value(null)));
+      await (delete(
+        householdMembers,
+      )..where((m) => m.id.equals(id))).go();
+    });
+  }
+
+  Future<void> setHouseholdMemberArchived(int id, bool archived) =>
+      (update(householdMembers)..where((m) => m.id.equals(id))).write(
+        HouseholdMembersCompanion(archived: Value(archived)),
+      );
 
   Future<int> countCategories() async {
     final count = categories.id.count();

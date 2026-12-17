@@ -19,6 +19,9 @@ class AuthService {
   static const _passwordKey = 'login_password';
   static const _failKey = 'login_fail_count';
   static const _lockUntilKey = 'login_lock_until';
+  static const tokenKey = 'supabase_access_token';
+  static const userIdKey = 'supabase_user_id';
+  static const refreshTokenKey = 'supabase_refresh_token';
   static const int minPasswordLength = 6;
   static const int maxAttempts = 5;
   static const Duration lockDuration = Duration(seconds: 30);
@@ -104,6 +107,13 @@ class AuthService {
     await _clearFailures();
   }
 
+  /// Clears the stored Supabase session, e.g. when the user signs out.
+  Future<void> clearCloudSession() async {
+    await _prefs.remove(tokenKey);
+    await _prefs.remove(userIdKey);
+    await _prefs.remove(refreshTokenKey);
+  }
+
   Future<AuthResult> signIn({
     required String email,
     required String password,
@@ -120,6 +130,15 @@ class AuthService {
       );
       if (result.ok) {
         await _prefs.setString(_emailKey, normalized);
+        if (result.accessToken != null) {
+          await _prefs.setString(tokenKey, result.accessToken!);
+        }
+        if (result.userId != null) {
+          await _prefs.setString(userIdKey, result.userId!);
+        }
+        if (result.refreshToken != null) {
+          await _prefs.setString(refreshTokenKey, result.refreshToken!);
+        }
         await _clearFailures();
         return result;
       }
@@ -177,8 +196,10 @@ class AuthController extends Notifier<bool> {
 
   void login() => state = true;
 
-  void logout() =>
-      state = ref.read(authServiceProvider).isEnabled ? false : true;
+  void logout() {
+    ref.read(authServiceProvider).clearCloudSession();
+    state = ref.read(authServiceProvider).isEnabled ? false : true;
+  }
 }
 
 final loggedInProvider = NotifierProvider<AuthController, bool>(

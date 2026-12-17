@@ -8,7 +8,10 @@ import '../features/auth/login_screen.dart';
 import '../features/calculators/calculators_screen.dart';
 import '../features/categories/categories_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
+import '../features/debts/debts_screen.dart';
 import '../features/forecast/forecast_screen.dart';
+import '../features/household/household_screen.dart';
+import '../features/investments/investments_screen.dart';
 import '../features/planning/budgets_screen.dart';
 import '../features/planning/savings_goals_screen.dart';
 import '../features/recurring/recurring_screen.dart';
@@ -131,6 +134,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/forecast',
         builder: (context, state) => const ForecastScreen(),
+      ),
+      GoRoute(
+        path: '/household',
+        builder: (context, state) => const HouseholdScreen(),
+      ),
+      GoRoute(
+        path: '/investments',
+        builder: (context, state) => const InvestmentsScreen(),
+      ),
+      GoRoute(
+        path: '/debts',
+        builder: (context, state) => const DebtsScreen(),
       ),
       GoRoute(
         path: '/tag-rules',

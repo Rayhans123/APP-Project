@@ -9,6 +9,7 @@ final _wallet = Wallet(
   name: 'Dompet Utama',
   type: WalletType.cash,
   initialBalance: 0,
+  currencyCode: 'IDR',
   archived: false,
   createdAt: DateTime(2026, 1, 1),
 );
@@ -46,6 +47,7 @@ TransactionDetails _entry(
     date: date,
     note: note,
     tags: '',
+    attachmentPath: '',
     createdAt: date,
   ),
   wallet: _wallet,

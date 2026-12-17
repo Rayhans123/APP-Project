@@ -41,14 +41,34 @@ class SupabaseConfig {
 }
 
 class AuthResult {
-  const AuthResult.success([this.message]) : ok = true;
+  const AuthResult.success([this.message])
+    : ok = true,
+      accessToken = null,
+      refreshToken = null,
+      userId = null;
 
-  const AuthResult.failure(this.message) : ok = false;
+  const AuthResult.session({
+    this.message,
+    required this.accessToken,
+    this.refreshToken,
+    required this.userId,
+  }) : ok = true;
+
+  const AuthResult.failure(this.message)
+    : ok = false,
+      accessToken = null,
+      refreshToken = null,
+      userId = null;
 
   final bool ok;
 
   /// Informasi tambahan, misalnya "cek email untuk konfirmasi".
   final String? message;
+
+  /// Session data returned by Supabase Auth, needed for cloud sync.
+  final String? accessToken;
+  final String? refreshToken;
+  final String? userId;
 }
 
 /// Klien auth Supabase berbasis REST agar tidak perlu menambah paket berat.
@@ -87,10 +107,22 @@ class SupabaseAuth {
       );
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final data = _decode(response.body);
-        if (data['access_token'] == null) {
+        final token = data['access_token'];
+        if (token is! String || token.isEmpty) {
           return const AuthResult.failure('Login gagal. Coba lagi.');
         }
-        return const AuthResult.success();
+        final user = data['user'];
+        final userId = user is Map ? user['id']?.toString() : null;
+        if (userId == null || userId.isEmpty) {
+          return const AuthResult.failure('Login gagal. Coba lagi.');
+        }
+        return AuthResult.session(
+          accessToken: token,
+          refreshToken: data['refresh_token'] is String
+              ? data['refresh_token'] as String
+              : null,
+          userId: userId,
+        );
       }
       if (response.statusCode == 400 || response.statusCode == 401) {
         return const AuthResult.failure('Email atau kata sandi salah.');

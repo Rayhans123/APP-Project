@@ -20,6 +20,30 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
   bool _checking = false;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (ref.read(appLockProvider).biometricEnabled) _tryBiometric();
+    });
+  }
+
+  Future<void> _tryBiometric() async {
+    final lock = ref.read(appLockProvider);
+    if (!lock.biometricEnabled) return;
+    setState(() => _checking = true);
+    final ok = await lock.authenticateBiometric();
+    if (!mounted) return;
+    setState(() {
+      _checking = false;
+      if (!ok && _error == null) {
+        _error = 'Biometrik dibatalkan. Gunakan PIN.';
+      }
+    });
+    if (ok) ref.read(appLockedProvider.notifier).unlock();
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();
@@ -125,6 +149,17 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                         child: Text(_checking ? 'Memeriksa…' : 'Buka'),
                       ),
                     ),
+                    if (ref.watch(appLockProvider).biometricEnabled) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: _checking ? null : _tryBiometric,
+                          icon: const Icon(Icons.fingerprint, size: 20),
+                          label: const Text('Buka dengan biometrik'),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

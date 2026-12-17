@@ -6,6 +6,7 @@ import '../../app/responsive.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/app_icons.dart';
+import '../../core/currencies.dart';
 import '../../core/db/database.dart';
 import '../../core/format.dart';
 import '../../core/providers.dart';
@@ -47,9 +48,11 @@ class DashboardScreen extends ConsumerWidget {
           loading: () => const AppLoading(),
           error: (error, _) => AppErrorState(message: '$error'),
           data: (balances) {
+            final convert = ref.watch(amountConverterProvider);
             final total = balances.fold<int>(
               0,
-              (sum, item) => sum + item.balance,
+              (sum, item) =>
+                  sum + convert(item.balance, item.wallet.currencyCode),
             );
             final activeWallets = balances
                 .where((b) => !b.wallet.archived)
@@ -306,7 +309,7 @@ class _BalanceCard extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: hidden
                 ? Text(
-                    'Rp ••••••',
+                    '$activeCurrencySymbol••••••',
                     style: text.displayLarge?.copyWith(
                       color: palette.textPrimary,
                       fontFeatures: const [FontFeature.tabularFigures()],
@@ -437,7 +440,7 @@ class _BalanceSplit extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: hidden
                       ? Text(
-                          'Rp ••••••',
+                          '$activeCurrencySymbol••••••',
                           style: text.titleMedium?.copyWith(
                             color: color,
                             fontFeatures: const [FontFeature.tabularFigures()],
@@ -632,7 +635,7 @@ class _WalletMiniCard extends StatelessWidget {
             const Spacer(),
             hidden
                 ? Text(
-                    'Rp ••••••',
+                    '$activeCurrencySymbol••••••',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: text.titleLarge?.copyWith(
@@ -644,7 +647,8 @@ class _WalletMiniCard extends StatelessWidget {
                   )
                 : RollingNumber(
                     value: balance.balance,
-                    format: formatRupiah,
+                    format: (value) =>
+                        formatMoney(value, balance.wallet.currencyCode),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: text.titleLarge?.copyWith(
@@ -691,6 +695,7 @@ class _CashFlowCardState extends ConsumerState<_CashFlowCard> {
       period: period,
       anchor: DateTime.now(),
       length: length,
+      converter: ref.watch(amountConverterProvider),
     );
     final hasData = slices.any((s) => s.income > 0 || s.expense > 0);
 

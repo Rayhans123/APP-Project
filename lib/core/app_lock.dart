@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'providers.dart';
@@ -12,6 +13,7 @@ class AppLock {
   AppLock(this._prefs);
 
   static const _pinKey = 'app_lock_pin';
+  static const _biometricKey = 'app_lock_biometric';
   static const _failKey = 'app_lock_fail_count';
   static const _lockUntilKey = 'app_lock_lock_until';
   static const int minLength = 4;
@@ -23,6 +25,58 @@ class AppLock {
 
   bool get isEnabled => (_prefs.getString(_pinKey) ?? '').isNotEmpty;
 
+  /// True when the user turned on biometric unlock. It only applies while a
+  /// PIN is also set, so the PIN always works as a fallback.
+  bool get biometricEnabled =>
+      isEnabled && (_prefs.getBool(_biometricKey) ?? false);
+
+  final LocalAuthentication _localAuth = LocalAuthentication();
+
+  /// True when the device supports biometrics and has one enrolled.
+  Future<bool> isBiometricAvailable() async {
+    try {
+      final supported = await _localAuth.isDeviceSupported();
+      if (!supported) return false;
+      return await _localAuth.canCheckBiometrics;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Turns on biometric unlock after a successful check.
+  Future<bool> enableBiometric() async {
+    if (!isEnabled) return false;
+    if (!await isBiometricAvailable()) return false;
+    try {
+      final ok = await _localAuth.authenticate(
+        localizedReason: 'Izinkan membuka Kunci Biometrik',
+        biometricOnly: true,
+        persistAcrossBackgrounding: true,
+      );
+      if (!ok) return false;
+      await _prefs.setBool(_biometricKey, true);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> disableBiometric() => _prefs.remove(_biometricKey);
+
+  /// Asks for the fingerprint or face. Returns false on cancel or error.
+  Future<bool> authenticateBiometric() async {
+    if (!biometricEnabled) return false;
+    try {
+      return await _localAuth.authenticate(
+        localizedReason: 'Buka aplikasi Keuangan',
+        biometricOnly: true,
+        persistAcrossBackgrounding: true,
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
   static String _legacyHash(String pin) =>
       sha256.convert(utf8.encode('keuangan:$pin')).toString();
 
@@ -33,6 +87,7 @@ class AppLock {
 
   Future<void> disable() async {
     await _prefs.remove(_pinKey);
+    await _prefs.remove(_biometricKey);
     await _clearFailures();
   }
 

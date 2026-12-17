@@ -6,6 +6,7 @@ import '../../app/responsive.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/app_icons.dart';
+import '../../core/currencies.dart';
 import '../../core/db/database.dart';
 import '../../core/format.dart';
 import '../../core/providers.dart';
@@ -40,6 +41,9 @@ class _WalletFormSheetState extends ConsumerState<_WalletFormSheet> {
         : formatAmountInput(widget.wallet!.initialBalance),
   );
   late WalletType _type = widget.wallet?.type ?? WalletType.cash;
+  late String _currencyCode =
+      widget.wallet?.currencyCode ??
+      currencyInfo(ref.read(primaryCurrencyProvider)).code;
   late String _iconKey =
       widget.wallet?.iconKey ?? _defaultIconFor(widget.wallet?.type ?? WalletType.cash);
   late int _colorValue =
@@ -87,6 +91,7 @@ class _WalletFormSheetState extends ConsumerState<_WalletFormSheet> {
             iconKey: Value(_iconKey),
             initialBalance: initialBalance,
             colorValue: Value(_colorValue),
+            currencyCode: _currencyCode,
           ),
         );
       } else {
@@ -97,6 +102,7 @@ class _WalletFormSheetState extends ConsumerState<_WalletFormSheet> {
             iconKey: Value(_iconKey),
             initialBalance: Value(initialBalance),
             colorValue: Value(_colorValue),
+            currencyCode: Value(_currencyCode),
           ),
         );
       }
@@ -174,6 +180,23 @@ class _WalletFormSheetState extends ConsumerState<_WalletFormSheet> {
                 }).toList(),
               ),
               const SizedBox(height: AppSpacing.lg),
+              Text('Mata uang dompet', style: text.labelLarge),
+              const SizedBox(height: AppSpacing.sm),
+              DropdownButtonFormField<String>(
+                initialValue: _currencyCode,
+                dropdownColor: palette.surfaceElevated,
+                items: [
+                  for (final currency in appCurrencies)
+                    DropdownMenuItem(
+                      value: currency.code,
+                      child: Text('${currency.code} · ${currency.name}'),
+                    ),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => _currencyCode = value);
+                },
+              ),
+              const SizedBox(height: AppSpacing.lg),
               Text('Saldo awal', style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
@@ -182,9 +205,11 @@ class _WalletFormSheetState extends ConsumerState<_WalletFormSheet> {
                 inputFormatters: const [RupiahInputFormatter()],
                 decoration: InputDecoration(
                   hintText: '0',
-                  prefixText: 'Rp ',
+                  prefixText: currencyInfo(_currencyCode).symbol,
                   errorText: _balanceError,
-                  helperText: 'Saldo awal berbeda dari transaksi pemasukan.',
+                  helperText:
+                      'Saldo awal berbeda dari transaksi pemasukan. '
+                      'Nominal dalam $_currencyCode.',
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),

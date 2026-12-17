@@ -61,6 +61,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               transactions: items,
               period: _period,
               anchor: _anchor,
+              converter: ref.watch(amountConverterProvider),
             );
             final rangeLabel = reportRangeLabel(_period, report.range);
             return ListView(

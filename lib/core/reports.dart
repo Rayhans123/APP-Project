@@ -1,3 +1,4 @@
+import 'currencies.dart';
 import 'db/database.dart';
 import 'format.dart';
 
@@ -171,6 +172,7 @@ ReportSummary buildReport({
   required List<TransactionDetails> transactions,
   required ReportPeriod period,
   required DateTime anchor,
+  AmountConverter converter = noConversion,
 }) {
   final range = reportRange(period, anchor);
   final previous = reportRange(period, shiftReportAnchor(period, anchor, -1));
@@ -188,27 +190,28 @@ ReportSummary buildReport({
   for (final item in transactions) {
     final entry = item.entry;
     if (entry.kind == TransactionKind.transfer) continue;
+    final amount = converter(entry.amount, item.wallet.currencyCode);
 
     final isIncome = entry.kind == TransactionKind.income;
     if (range.contains(entry.date)) {
       count++;
       if (isIncome) {
-        income += entry.amount;
+        income += amount;
       } else {
-        expense += entry.amount;
+        expense += amount;
         final name = item.category?.name ?? 'Tanpa kategori';
-        categoryAmounts[name] = (categoryAmounts[name] ?? 0) + entry.amount;
+        categoryAmounts[name] = (categoryAmounts[name] ?? 0) + amount;
         categoryCounts[name] = (categoryCounts[name] ?? 0) + 1;
         categoryColors[name] = item.category?.colorValue;
       }
     } else if (previous.contains(entry.date)) {
       if (isIncome) {
-        previousIncome += entry.amount;
+        previousIncome += amount;
       } else {
-        previousExpense += entry.amount;
+        previousExpense += amount;
         final name = item.category?.name ?? 'Tanpa kategori';
         previousCategoryAmounts[name] =
-            (previousCategoryAmounts[name] ?? 0) + entry.amount;
+            (previousCategoryAmounts[name] ?? 0) + amount;
       }
     }
   }
@@ -249,11 +252,13 @@ ReportSummary buildReport({
       transactions: transactions,
       period: period,
       anchor: anchor,
+      converter: converter,
     ),
     categoryTrend: buildCategoryTrend(
       transactions: transactions,
       period: period,
       anchor: anchor,
+      converter: converter,
     ),
   );
 }
@@ -265,6 +270,7 @@ List<ReportSlice> buildTrend({
   required ReportPeriod period,
   required DateTime anchor,
   int length = reportTrendLength,
+  AmountConverter converter = noConversion,
 }) {
   final trend = <ReportSlice>[];
   for (var offset = length - 1; offset >= 0; offset--) {
@@ -278,10 +284,11 @@ List<ReportSlice> buildTrend({
       final entry = item.entry;
       if (entry.kind == TransactionKind.transfer) continue;
       if (!bucketRange.contains(entry.date)) continue;
+      final amount = converter(entry.amount, item.wallet.currencyCode);
       if (entry.kind == TransactionKind.income) {
-        bucketIncome += entry.amount;
+        bucketIncome += amount;
       } else {
-        bucketExpense += entry.amount;
+        bucketExpense += amount;
       }
     }
     trend.add(
@@ -303,6 +310,7 @@ List<CategoryTrend> buildCategoryTrend({
   required DateTime anchor,
   int length = reportTrendLength,
   int topN = 4,
+  AmountConverter converter = noConversion,
 }) {
   // Determine top categories by total expense across all buckets.
   final totals = <String, int>{};
@@ -311,7 +319,9 @@ List<CategoryTrend> buildCategoryTrend({
     final entry = item.entry;
     if (entry.kind != TransactionKind.expense) continue;
     final name = item.category?.name ?? 'Tanpa kategori';
-    totals[name] = (totals[name] ?? 0) + entry.amount;
+    totals[name] =
+        (totals[name] ?? 0) +
+        converter(entry.amount, item.wallet.currencyCode);
     colors[name] = item.category?.colorValue;
   }
   final top = totals.entries.toList()
@@ -333,7 +343,7 @@ List<CategoryTrend> buildCategoryTrend({
         final catName = item.category?.name ?? 'Tanpa kategori';
         if (catName != name) continue;
         if (!bucketRange.contains(entry.date)) continue;
-        sum += entry.amount;
+        sum += converter(entry.amount, item.wallet.currencyCode);
       }
       amounts.add(sum);
     }

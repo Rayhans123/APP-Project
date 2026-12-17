@@ -9,30 +9,37 @@ import 'recurring.dart';
 final Map<int, BudgetStatus> _lastBudgetStatus = {};
 
 /// Sends local notifications for items that need attention right now.
-Future<void> runNotificationChecks(AppDatabase db) async {
+Future<void> runNotificationChecks(
+  AppDatabase db, {
+  bool recurring = true,
+  bool budget = true,
+}) async {
   final now = DateTime.now();
 
   // 1. Recurring transactions that are due.
-  final rules = await db.watchRecurringTransactions().first;
-  for (final rule in rules) {
-    if (!rule.active) continue;
-    final dates = recurringDueDates(
-      nextDueDate: rule.nextDueDate,
-      frequency: rule.frequency,
-      through: now,
-      endDate: rule.endDate,
-    );
-    if (dates.isEmpty) continue;
-    await NotificationService.instance.show(
-      id: 1000 + rule.id,
-      title: 'Transaksi berulang jatuh tempo',
-      body:
-          '${rule.note.isEmpty ? 'Transaksi berulang' : rule.note}: '
-          '${dates.length} transaksi menunggu.',
-    );
+  if (recurring) {
+    final rules = await db.watchRecurringTransactions().first;
+    for (final rule in rules) {
+      if (!rule.active) continue;
+      final dates = recurringDueDates(
+        nextDueDate: rule.nextDueDate,
+        frequency: rule.frequency,
+        through: now,
+        endDate: rule.endDate,
+      );
+      if (dates.isEmpty) continue;
+      await NotificationService.instance.show(
+        id: 1000 + rule.id,
+        title: 'Transaksi berulang jatuh tempo',
+        body:
+            '${rule.note.isEmpty ? 'Transaksi berulang' : rule.note}: '
+            '${dates.length} transaksi menunggu.',
+      );
+    }
   }
 
   // 2. Budgets that are near or over their limit.
+  if (!budget) return;
   final budgets = await db.watchBudgets().first;
   final categories = await db.watchCategories().first;
   final transactions = await db

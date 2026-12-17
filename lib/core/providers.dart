@@ -1,11 +1,17 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'balance.dart';
+import 'currencies.dart';
 import 'db/database.dart';
+import 'debts.dart';
 import 'forecast.dart';
+import 'format.dart';
+import 'household.dart';
 import 'planning.dart';
 import 'recurring.dart';
 
@@ -16,6 +22,167 @@ final databaseProvider = Provider<AppDatabase>((ref) {
 final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
   throw UnimplementedError(
     'sharedPreferencesProvider must be overridden in main()',
+  );
+});
+
+class PrimaryCurrencyController extends Notifier<String> {
+  static const _key = 'primary_currency';
+
+  @override
+  String build() {
+    final saved =
+        ref.watch(sharedPreferencesProvider).getString(_key) ??
+        defaultCurrencyCode;
+    activeCurrencyCode = currencyInfo(saved).code;
+    return activeCurrencyCode;
+  }
+
+  void setCode(String code) {
+    final normalized = currencyInfo(code).code;
+    state = normalized;
+    activeCurrencyCode = normalized;
+    ref.read(sharedPreferencesProvider).setString(_key, normalized);
+  }
+}
+
+final primaryCurrencyProvider =
+    NotifierProvider<PrimaryCurrencyController, String>(
+      PrimaryCurrencyController.new,
+    );
+
+/// Manual exchange rates relative to the primary currency. Values map a
+/// currency code to how many primary units one unit of it is worth.
+class ExchangeRatesController extends Notifier<Map<String, double>> {
+  static const _key = 'currency_rates';
+
+  @override
+  Map<String, double> build() {
+    final raw = ref.watch(sharedPreferencesProvider).getString(_key);
+    if (raw == null || raw.isEmpty) return const {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return {
+          for (final entry in decoded.entries)
+            entry.key.toString(): (entry.value as num).toDouble(),
+        };
+      }
+    } catch (_) {}
+    return const {};
+  }
+
+  Future<void> setRate(String code, double rate) async {
+    final next = Map<String, double>.from(state);
+    if (rate <= 0) {
+      next.remove(code);
+    } else {
+      next[code] = rate;
+    }
+    state = next;
+    await ref.read(sharedPreferencesProvider).setString(_key, jsonEncode(next));
+  }
+
+  Future<void> clear() async {
+    state = const {};
+    await ref.read(sharedPreferencesProvider).remove(_key);
+  }
+}
+
+final exchangeRatesProvider =
+    NotifierProvider<ExchangeRatesController, Map<String, double>>(
+      ExchangeRatesController.new,
+    );
+
+/// App language: `id` (default) or `en`.
+class LanguageController extends Notifier<String> {
+  static const _key = 'app_language';
+
+  @override
+  String build() {
+    final saved = ref.watch(sharedPreferencesProvider).getString(_key);
+    final code = saved == 'en' ? 'en' : 'id';
+    setFormatLocale(code == 'en' ? 'en_US' : 'id_ID');
+    return code;
+  }
+
+  void setLanguage(String code) {
+    final normalized = code == 'en' ? 'en' : 'id';
+    state = normalized;
+    setFormatLocale(normalized == 'en' ? 'en_US' : 'id_ID');
+    ref.read(sharedPreferencesProvider).setString(_key, normalized);
+  }
+}
+
+final languageProvider = NotifierProvider<LanguageController, String>(
+  LanguageController.new,
+);
+
+/// Notification preferences stored per category.
+class NotificationPrefs {
+  const NotificationPrefs({required this.budget, required this.recurring});
+
+  final bool budget;
+  final bool recurring;
+}
+
+class NotificationPrefsController extends Notifier<NotificationPrefs> {
+  static const budgetKey = 'notif_budget';
+  static const recurringKey = 'notif_recurring';
+
+  @override
+  NotificationPrefs build() {
+    final prefs = ref.watch(sharedPreferencesProvider);
+    return NotificationPrefs(
+      budget: prefs.getBool(budgetKey) ?? true,
+      recurring: prefs.getBool(recurringKey) ?? true,
+    );
+  }
+
+  void toggleBudget() {
+    state = NotificationPrefs(budget: !state.budget, recurring: state.recurring);
+    ref.read(sharedPreferencesProvider).setBool(budgetKey, state.budget);
+  }
+
+  void toggleRecurring() {
+    state = NotificationPrefs(budget: state.budget, recurring: !state.recurring);
+    ref.read(sharedPreferencesProvider).setBool(recurringKey, state.recurring);
+  }
+}
+
+final notificationPrefsProvider =
+    NotifierProvider<NotificationPrefsController, NotificationPrefs>(
+      NotificationPrefsController.new,
+    );
+
+/// Text size preference for accessibility: 1.0 (normal) or 1.3 (large).
+class TextScaleController extends Notifier<double> {
+  static const _key = 'text_scale';
+
+  @override
+  double build() =>
+      ref.watch(sharedPreferencesProvider).getDouble(_key) ?? 1.0;
+
+  void setEnabled(bool large) {
+    state = large ? 1.3 : 1.0;
+    ref.read(sharedPreferencesProvider).setDouble(_key, state);
+  }
+
+  void toggle() => setEnabled(state <= 1.0);
+}
+
+final textScaleProvider = NotifierProvider<TextScaleController, double>(
+  TextScaleController.new,
+);
+
+/// Converts transaction/wallet amounts into the primary currency.
+final amountConverterProvider = Provider<AmountConverter>((ref) {
+  final primary = ref.watch(primaryCurrencyProvider);
+  final rates = ref.watch(exchangeRatesProvider);
+  return (amount, code) => toPrimaryAmount(
+    amount: amount,
+    code: code,
+    primary: primary,
+    rates: rates,
   );
 });
 
@@ -120,6 +287,7 @@ final budgetProgressProvider = Provider<AsyncValue<List<BudgetProgress>>>((
       categories: categoryList,
       transactions: transactionList,
       anchor: DateTime.now(),
+      converter: ref.watch(amountConverterProvider),
     ),
   );
 });
@@ -200,6 +368,83 @@ final recurringDueProvider = Provider<AsyncValue<List<RecurringDue>>>((ref) {
   return AsyncValue.data(due);
 });
 
+final debtsProvider = StreamProvider<List<Debt>>(
+  (ref) => ref.watch(databaseProvider).watchDebts(),
+);
+
+final allDebtsProvider = StreamProvider<List<Debt>>(
+  (ref) => ref.watch(databaseProvider).watchDebts(includeArchived: true),
+);
+
+final debtPaymentsProvider = StreamProvider<List<DebtPayment>>(
+  (ref) => ref.watch(databaseProvider).watchDebtPayments(),
+);
+
+final debtProgressProvider = Provider<AsyncValue<List<DebtProgress>>>((ref) {
+  final debts = ref.watch(debtsProvider);
+  final payments = ref.watch(debtPaymentsProvider);
+  final error = debts.error ?? payments.error;
+  if (error != null) {
+    return AsyncValue.error(
+      error,
+      debts.stackTrace ?? payments.stackTrace ?? StackTrace.current,
+    );
+  }
+  final debtList = debts.value;
+  final paymentList = payments.value;
+  if (debtList == null || paymentList == null) {
+    return const AsyncValue.loading();
+  }
+  return AsyncValue.data(
+    computeDebtProgress(debts: debtList, payments: paymentList),
+  );
+});
+
+final investmentsProvider = StreamProvider<List<Investment>>(
+  (ref) => ref.watch(databaseProvider).watchInvestments(),
+);
+
+final allInvestmentsProvider = StreamProvider<List<Investment>>(
+  (ref) => ref
+      .watch(databaseProvider)
+      .watchInvestments(includeArchived: true),
+);
+
+final householdMembersProvider = StreamProvider<List<HouseholdMember>>(
+  (ref) => ref.watch(databaseProvider).watchHouseholdMembers(),
+);
+
+final allHouseholdMembersProvider = StreamProvider<List<HouseholdMember>>(
+  (ref) => ref
+      .watch(databaseProvider)
+      .watchHouseholdMembers(includeArchived: true),
+);
+
+final householdSummaryProvider = Provider<AsyncValue<HouseholdSummary>>((ref) {
+  final members = ref.watch(allHouseholdMembersProvider);
+  final transactions = ref.watch(transactionsProvider);
+  final error = members.error ?? transactions.error;
+  if (error != null) {
+    return AsyncValue.error(
+      error,
+      members.stackTrace ?? transactions.stackTrace ?? StackTrace.current,
+    );
+  }
+  final memberList = members.value;
+  final transactionList = transactions.value;
+  if (memberList == null || transactionList == null) {
+    return const AsyncValue.loading();
+  }
+  return AsyncValue.data(
+    summarizeHousehold(
+      members: memberList,
+      transactions: transactionList,
+      anchor: DateTime.now(),
+      converter: ref.watch(amountConverterProvider),
+    ),
+  );
+});
+
 final forecastProvider = Provider<AsyncValue<ForecastSummary>>((ref) {
   final transactions = ref.watch(transactionsProvider);
   final balances = ref.watch(activeWalletBalancesProvider);
@@ -224,6 +469,7 @@ final forecastProvider = Provider<AsyncValue<ForecastSummary>>((ref) {
       transactions: details,
       currentBalance: total,
       anchor: DateTime.now(),
+      converter: ref.watch(amountConverterProvider),
     ),
   );
 });
@@ -240,16 +486,18 @@ class PeriodSummary {
 PeriodSummary _monthSummary(
   List<TransactionDetails> transactions,
   DateTime anchor,
+  AmountConverter convert,
 ) {
   var income = 0;
   var expense = 0;
   for (final item in transactions) {
     final date = item.entry.date;
     if (date.year != anchor.year || date.month != anchor.month) continue;
+    final amount = convert(item.entry.amount, item.wallet.currencyCode);
     if (item.entry.kind == TransactionKind.income) {
-      income += item.entry.amount;
+      income += amount;
     } else if (item.entry.kind == TransactionKind.expense) {
-      expense += item.entry.amount;
+      expense += amount;
     }
   }
   return PeriodSummary(income: income, expense: expense);
@@ -261,7 +509,11 @@ final currentMonthSummaryProvider = Provider<PeriodSummary>((ref) {
   if (transactions == null) {
     return const PeriodSummary(income: 0, expense: 0);
   }
-  return _monthSummary(transactions, DateTime.now());
+  return _monthSummary(
+    transactions,
+    DateTime.now(),
+    ref.watch(amountConverterProvider),
+  );
 });
 
 /// Income and expense totals for the previous calendar month, used to show
@@ -272,12 +524,21 @@ final previousMonthSummaryProvider = Provider<PeriodSummary>((ref) {
     return const PeriodSummary(income: 0, expense: 0);
   }
   final now = DateTime.now();
-  return _monthSummary(transactions, DateTime(now.year, now.month - 1, 1));
+  return _monthSummary(
+    transactions,
+    DateTime(now.year, now.month - 1, 1),
+    ref.watch(amountConverterProvider),
+  );
 });
 
 final totalBalanceProvider = Provider<int>((ref) {
   final balances = ref.watch(activeWalletBalancesProvider).value ?? const [];
-  return balances.fold<int>(0, (sum, item) => sum + item.balance);
+  final convert = ref.watch(amountConverterProvider);
+  return balances.fold<int>(
+    0,
+    (sum, item) =>
+        sum + convert(item.balance, item.wallet.currencyCode),
+  );
 });
 
 final activeCategoryProvider = Provider<List<Category>>((ref) {
@@ -338,6 +599,26 @@ class WalletBalanceVisibilityController extends Notifier<bool> {
   }
 }
 
+/// When true, due recurring transactions are posted automatically on app
+/// open instead of waiting for the user to confirm.
+class AutoPostRecurringController extends Notifier<bool> {
+  static const key = 'auto_post_recurring';
+
+  @override
+  bool build() =>
+      ref.watch(sharedPreferencesProvider).getBool(key) ?? false;
+
+  void toggle() {
+    state = !state;
+    ref.read(sharedPreferencesProvider).setBool(key, state);
+  }
+}
+
+final autoPostRecurringProvider =
+    NotifierProvider<AutoPostRecurringController, bool>(
+      AutoPostRecurringController.new,
+    );
+
 final hideWalletBalanceProvider =
     NotifierProvider<WalletBalanceVisibilityController, bool>(
       WalletBalanceVisibilityController.new,
@@ -383,6 +664,8 @@ TransactionEntriesCompanion transactionCompanion({
   required DateTime date,
   required String note,
   String tags = '',
+  String attachmentPath = '',
+  int? memberId,
 }) {
   return TransactionEntriesCompanion.insert(
     kind: kind,
@@ -393,5 +676,7 @@ TransactionEntriesCompanion transactionCompanion({
     date: date,
     note: Value(note),
     tags: Value(tags),
+    attachmentPath: Value(attachmentPath),
+    memberId: Value(memberId),
   );
 }

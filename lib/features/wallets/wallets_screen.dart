@@ -6,6 +6,7 @@ import '../../app/responsive.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/app_icons.dart';
+import '../../core/currencies.dart';
 import '../../core/db/database.dart';
 import '../../core/format.dart';
 import '../../core/providers.dart';
@@ -89,7 +90,12 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
         data: (balances) {
           final active = balances.where((b) => !b.wallet.archived).toList();
           final archived = balances.where((b) => b.wallet.archived).toList();
-          final total = active.fold<int>(0, (sum, item) => sum + item.balance);
+          final convert = ref.watch(amountConverterProvider);
+          final total = active.fold<int>(
+            0,
+            (sum, item) =>
+                sum + convert(item.balance, item.wallet.currencyCode),
+          );
           final types = <WalletType>[
             for (final type in WalletType.values)
               if (active.any((item) => item.wallet.type == type)) type,
@@ -321,7 +327,7 @@ class _PortfolioCard extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: hidden
                 ? Text(
-                    'Rp ••••••',
+                    '$activeCurrencySymbol••••••',
                     style: text.displayLarge?.copyWith(
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
@@ -545,7 +551,7 @@ class _WalletCard extends StatelessWidget {
                         alignment: Alignment.centerLeft,
                         child: hidden
                             ? Text(
-                                'Rp ••••••',
+                                '$activeCurrencySymbol••••••',
                                 style: text.titleLarge?.copyWith(
                                   color: balance.balance < 0
                                       ? palette.error
@@ -557,7 +563,10 @@ class _WalletCard extends StatelessWidget {
                               )
                             : RollingNumber(
                                 value: balance.balance,
-                                format: formatRupiah,
+                                format: (value) => formatMoney(
+                                  value,
+                                  wallet.currencyCode,
+                                ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: text.titleLarge?.copyWith(

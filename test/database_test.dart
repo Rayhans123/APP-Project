@@ -220,10 +220,23 @@ void main() {
     await original.customStatement('DROP TABLE savings_goals');
     await original.customStatement('DROP TABLE budgets');
     await original.customStatement('DROP TABLE tag_rules');
+    await original.customStatement('DROP TABLE debt_payments');
+    await original.customStatement('DROP TABLE debts');
+    await original.customStatement('DROP TABLE investments');
+    await original.customStatement('DROP TABLE household_members');
     await original.customStatement(
       'ALTER TABLE transaction_entries DROP COLUMN tags',
     );
+    await original.customStatement(
+      'ALTER TABLE transaction_entries DROP COLUMN attachment_path',
+    );
+    await original.customStatement(
+      'ALTER TABLE transaction_entries DROP COLUMN member_id',
+    );
     await original.customStatement('ALTER TABLE wallets DROP COLUMN icon_key');
+    await original.customStatement(
+      'ALTER TABLE wallets DROP COLUMN currency_code',
+    );
     await original.customStatement('PRAGMA user_version = 1');
     await original.close();
 
@@ -277,6 +290,6 @@ void main() {
     final version = await upgraded
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(version.data.values.first, 7);
+    expect(version.data.values.first, 8);
   });
 }

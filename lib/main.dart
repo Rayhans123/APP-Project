@@ -8,6 +8,7 @@ import 'core/db/database.dart';
 import 'core/notification_checks.dart';
 import 'core/notifications.dart';
 import 'core/providers.dart';
+import 'core/recurring.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,6 +17,7 @@ Future<void> main() async {
   // phone, desktop) must never leave the user with a blank screen.
   try {
     await initializeDateFormatting('id_ID');
+    await initializeDateFormatting('en_US');
   } catch (_) {}
 
   final prefs = await SharedPreferences.getInstance();
@@ -33,8 +35,28 @@ Future<void> main() async {
     debugPrint('Notifikasi tidak tersedia: $error');
   }
 
+  // Automatic posting is opt-in and runs before the first screen reads data.
+  if (prefs.getBool(AutoPostRecurringController.key) ?? false) {
+    try {
+      final posted = await autoPostDueRecurring(database);
+      if (posted > 0) {
+        await NotificationService.instance.show(
+          id: 3000,
+          title: 'Transaksi berulang dicatat',
+          body: '$posted transaksi berulang dibuat otomatis.',
+        );
+      }
+    } catch (error) {
+      debugPrint('Auto-post transaksi berulang gagal: $error');
+    }
+  }
+
   // Fire-and-forget startup notification checks.
-  runNotificationChecks(database).catchError((Object error) {
+  runNotificationChecks(
+    database,
+    recurring: prefs.getBool(NotificationPrefsController.recurringKey) ?? true,
+    budget: prefs.getBool(NotificationPrefsController.budgetKey) ?? true,
+  ).catchError((Object error) {
     debugPrint('Cek notifikasi gagal: $error');
   });
 

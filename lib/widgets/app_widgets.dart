@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app/theme/app_colors.dart';
 import '../app/theme/app_theme.dart';
 import '../core/app_icons.dart';
+import '../core/currencies.dart';
 import '../core/db/database.dart';
 import '../core/format.dart';
 import '../core/providers.dart';
@@ -195,6 +196,7 @@ class AmountText extends StatelessWidget {
     this.style,
     this.signed = false,
     this.isIncome = true,
+    this.currencyCode,
   });
 
   final int amount;
@@ -203,13 +205,20 @@ class AmountText extends StatelessWidget {
   final bool signed;
   final bool isIncome;
 
+  /// Currency of the amount. Defaults to the active primary currency.
+  final String? currencyCode;
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final base = Theme.of(context).textTheme.titleMedium;
     final text = signed
-        ? formatSignedAmount(amount, isIncome: isIncome)
-        : formatRupiah(amount);
+        ? formatSignedAmount(
+            amount,
+            isIncome: isIncome,
+            currencyCode: currencyCode,
+          )
+        : formatMoney(amount, currencyCode ?? activeCurrencyCode);
     return Text(
       text,
       maxLines: 1,
@@ -459,25 +468,31 @@ class TransactionTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  AmountText(
-                    amount: entry.amount,
-                    signed: !isTransfer,
-                    isIncome: isIncome,
-                    color: amountColor,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    showDate
-                        ? formatRelativeDay(entry.date)
-                        : formatTime(entry.date),
-                    style: text.bodySmall?.copyWith(
-                      color: palette.textDisabled,
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 132),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    AmountText(
+                      amount: entry.amount,
+                      signed: !isTransfer,
+                      isIncome: isIncome,
+                      color: amountColor,
+                      currencyCode: details.wallet.currencyCode,
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 2),
+                    Text(
+                      showDate
+                          ? formatRelativeDay(entry.date)
+                          : formatTime(entry.date),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodySmall?.copyWith(
+                        color: palette.textDisabled,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -544,8 +559,13 @@ void showAppSnackBar(
     );
 }
 
-String walletBalanceLabel(int balance, {required bool hidden}) {
-  return hidden ? 'Rp ••••••' : formatRupiah(balance);
+String walletBalanceLabel(
+  int balance, {
+  required bool hidden,
+  String? currencyCode,
+}) {
+  if (hidden) return '$activeCurrencySymbol••••••';
+  return formatMoney(balance, currencyCode ?? activeCurrencyCode);
 }
 
 String transactionKindLabel(TransactionKind kind) => kind.label;

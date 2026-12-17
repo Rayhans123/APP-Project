@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +8,8 @@ import 'package:go_router/go_router.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/app_icons.dart';
+import '../../core/attachments.dart';
+import '../../core/currencies.dart';
 import '../../core/db/database.dart';
 import '../../core/format.dart';
 import '../../core/providers.dart';
@@ -36,11 +40,15 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
   TransactionKind _kind = TransactionKind.expense;
   int? _selectedCategoryId;
   int? _selectedWalletId;
+  int? _selectedMemberId;
   DateTime _date = DateTime.now();
   bool _saving = false;
   bool _loading = false;
   bool _notFound = false;
   bool _initialized = false;
+  String _attachmentPath = '';
+  String _originalAttachment = '';
+  bool _saved = false;
 
   String? _amountError;
   String? _categoryError;
@@ -81,12 +89,43 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
       _tagsController.text = details.entry.tags;
       _selectedCategoryId = details.entry.categoryId;
       _selectedWalletId = details.entry.walletId;
+      _selectedMemberId = details.entry.memberId;
       _date = details.entry.date;
+      _attachmentPath = details.entry.attachmentPath;
+      _originalAttachment = details.entry.attachmentPath;
     });
+  }
+
+  Future<void> _pickAttachment() async {
+    try {
+      final path = await AttachmentService.pickAndSave();
+      if (path == null || !mounted) return;
+      final previous = _attachmentPath;
+      setState(() => _attachmentPath = path);
+      if (previous.isNotEmpty && previous != _originalAttachment) {
+        await AttachmentService.deleteIfExists(previous);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      showAppSnackBar(context, 'Gagal memilih gambar.', error: true);
+    }
+  }
+
+  Future<void> _removeAttachment() async {
+    final path = _attachmentPath;
+    setState(() => _attachmentPath = '');
+    if (path.isNotEmpty && path != _originalAttachment) {
+      await AttachmentService.deleteIfExists(path);
+    }
   }
 
   @override
   void dispose() {
+    if (!_saved &&
+        _attachmentPath.isNotEmpty &&
+        _attachmentPath != _originalAttachment) {
+      AttachmentService.deleteIfExists(_attachmentPath);
+    }
     _amountController.dispose();
     _noteController.dispose();
     _tagsController.dispose();
@@ -139,6 +178,8 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
             date: Value(_date),
             note: Value(note),
             tags: Value(tags),
+            attachmentPath: Value(_attachmentPath),
+            memberId: Value(_selectedMemberId),
           ),
         );
       } else {
@@ -151,8 +192,15 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
             date: _date,
             note: note,
             tags: tags,
+            attachmentPath: _attachmentPath,
+            memberId: _selectedMemberId,
           ),
         );
+      }
+      _saved = true;
+      if (_originalAttachment.isNotEmpty &&
+          _originalAttachment != _attachmentPath) {
+        await AttachmentService.deleteIfExists(_originalAttachment);
       }
       if (!mounted) return;
       showAppSnackBar(
@@ -167,10 +215,19 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
     }
   }
 
+  String _currencyFor(int? walletId) {
+    final wallets = ref.watch(activeWalletsProvider).value ?? const <Wallet>[];
+    for (final wallet in wallets) {
+      if (wallet.id == walletId) return wallet.currencyCode;
+    }
+    return ref.watch(primaryCurrencyProvider);
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final text = Theme.of(context).textTheme;
+    final currencyCode = _currencyFor(_selectedWalletId);
     final title = _isEditing
         ? 'Edit Transaksi'
         : _kind == TransactionKind.income
@@ -260,11 +317,12 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                   autofocus: !_isEditing,
                   decoration: InputDecoration(
                     hintText: '0',
-                    prefixText: 'Rp ',
+                    prefixText: currencyInfo(currencyCode).symbol,
                     prefixStyle: text.headlineMedium?.copyWith(
                       color: palette.textPrimary,
                     ),
                     errorText: _amountError,
+                    helperText: 'Mata uang dompet: $currencyCode',
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xxl),
@@ -287,6 +345,12 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                     _walletError = null;
                   }),
                   onManageWallets: () => showWalletFormSheet(context),
+                ),
+                const SizedBox(height: AppSpacing.xxl),
+                _MemberPicker(
+                  selectedId: _selectedMemberId,
+                  onSelected: (id) =>
+                      setState(() => _selectedMemberId = id),
                 ),
                 const SizedBox(height: AppSpacing.xxl),
                 Text('Tanggal', style: text.labelLarge),
@@ -340,6 +404,65 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                   decoration: const InputDecoration(
                     hintText: 'Contoh: kerja, rutin',
                   ),
+                ),
+                const SizedBox(height: AppSpacing.xxl),
+                Text('Lampiran bukti (opsional)', style: text.labelLarge),
+                const SizedBox(height: AppSpacing.sm),
+                if (_attachmentPath.isNotEmpty) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.input),
+                    child: Image.file(
+                      File(_attachmentPath),
+                      height: 180,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => AppCard(
+                        border: true,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.broken_image_outlined,
+                              color: palette.textSecondary,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                'Gambar tidak dapat dibuka.',
+                                style: text.bodySmall,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _pickAttachment,
+                        icon: const Icon(
+                          Icons.photo_camera_outlined,
+                          size: 18,
+                        ),
+                        label: Text(
+                          _attachmentPath.isEmpty
+                              ? 'Pilih gambar struk'
+                              : 'Ganti gambar',
+                        ),
+                      ),
+                    ),
+                    if (_attachmentPath.isNotEmpty) ...[
+                      const SizedBox(width: AppSpacing.sm),
+                      IconButton(
+                        tooltip: 'Hapus lampiran',
+                        onPressed: _removeAttachment,
+                        icon: const Icon(Icons.delete_outline),
+                      ),
+                    ],
+                  ],
                 ),
               ],
             ),
@@ -467,6 +590,62 @@ class _CategoryPicker extends ConsumerWidget {
   }
 }
 
+class _MemberPicker extends ConsumerWidget {
+  const _MemberPicker({required this.selectedId, required this.onSelected});
+
+  final int? selectedId;
+  final ValueChanged<int?> onSelected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = context.palette;
+    final text = Theme.of(context).textTheme;
+    final members =
+        (ref.watch(householdMembersProvider).value ?? const <HouseholdMember>[]);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text('Anggota keluarga (opsional)', style: text.labelLarge),
+            ),
+            TextButton(
+              onPressed: () => context.push('/household'),
+              child: const Text('Kelola'),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        if (members.isEmpty)
+          AppCard(
+            border: true,
+            child: Text(
+              'Tambahkan anggota di menu Anggaran Bersama untuk menandai '
+              'transaksi milik seseorang.',
+              style: text.bodySmall,
+            ),
+          )
+        else
+          DropdownButtonFormField<int>(
+            isExpanded: true,
+            initialValue: members.any((m) => m.id == selectedId)
+                ? selectedId
+                : 0,
+            dropdownColor: palette.surfaceElevated,
+            items: [
+              const DropdownMenuItem(value: 0, child: Text('Tanpa anggota')),
+              for (final member in members)
+                DropdownMenuItem(value: member.id, child: Text(member.name)),
+            ],
+            onChanged: (value) => onSelected(value == 0 ? null : value),
+          ),
+      ],
+    );
+  }
+}
+
 class _WalletPicker extends ConsumerWidget {
   const _WalletPicker({
     required this.selectedId,
@@ -548,7 +727,10 @@ class _WalletPicker extends ConsumerWidget {
                         ),
                         const SizedBox(width: AppSpacing.sm),
                         Text(
-                          formatRupiah(balanceById[wallet.id] ?? 0),
+                          formatMoney(
+                            balanceById[wallet.id] ?? 0,
+                            wallet.currencyCode,
+                          ),
                           style: text.bodySmall,
                         ),
                       ],
