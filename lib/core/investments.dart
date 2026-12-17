@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'currencies.dart';
 import 'db/database.dart';
 
 extension InvestmentTypeLabel on InvestmentType {
@@ -61,13 +62,16 @@ class InvestmentSummary {
   int get returnPercent => (returnRatio * 100).round();
 }
 
-InvestmentSummary summarizeInvestments(Iterable<Investment> items) {
+InvestmentSummary summarizeInvestments(
+  Iterable<Investment> items, {
+  AmountConverter converter = noConversion,
+}) {
   var invested = 0;
   var value = 0;
   for (final item in items) {
     if (item.archived) continue;
-    invested += item.investedAmount;
-    value += item.currentValue;
+    invested += converter(item.investedAmount, item.currencyCode);
+    value += converter(item.currentValue, item.currencyCode);
   }
   return InvestmentSummary(totalInvested: invested, totalValue: value);
 }

@@ -290,6 +290,6 @@ void main() {
     final version = await upgraded
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(version.data.values.first, 8);
+    expect(version.data.values.first, 9);
   });
 }

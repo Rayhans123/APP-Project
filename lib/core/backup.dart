@@ -48,6 +48,12 @@ class BackupService {
     final members = await db
         .watchHouseholdMembers(includeArchived: true)
         .first;
+    final categoryRules = await db
+        .watchCategoryRules(includeInactive: true)
+        .first;
+    final splitBills = await db.watchSplitBills(includeArchived: true).first;
+    final splitShares = await db.watchSplitShares().first;
+    final templates = await db.watchTemplates().first;
 
     return {
       'version': backupVersion,
@@ -63,6 +69,10 @@ class BackupService {
       'debtPayments': debtPayments.map((p) => p.toJson()).toList(),
       'investments': investments.map((i) => i.toJson()).toList(),
       'householdMembers': members.map((m) => m.toJson()).toList(),
+      'categoryRules': categoryRules.map((r) => r.toJson()).toList(),
+      'splitBills': splitBills.map((b) => b.toJson()).toList(),
+      'splitShares': splitShares.map((s) => s.toJson()).toList(),
+      'templates': templates.map((t) => t.toJson()).toList(),
     };
   }
 
@@ -112,6 +122,10 @@ class BackupService {
         data[key] is List ? data[key] as List : const [];
 
     await db.transaction(() async {
+      await db.delete(db.householdSplitShares).go();
+      await db.delete(db.householdSplitBills).go();
+      await db.delete(db.categoryRules).go();
+      await db.delete(db.transactionTemplates).go();
       await db.delete(db.debtPayments).go();
       await db.delete(db.debts).go();
       await db.delete(db.investments).go();
@@ -189,6 +203,8 @@ class BackupService {
               BudgetsCompanion.insert(
                 categoryId: b['categoryId'] as int,
                 amount: b['amount'] as int,
+                currencyCode: Value(b['currencyCode'] as String? ?? 'IDR'),
+                rollover: Value(b['rollover'] as bool? ?? false),
                 period: BudgetPeriod.values[b['period'] as int],
                 startDate: _parseDate(b['startDate']),
                 endDate: Value(_parseDateOrNull(b['endDate'])),
@@ -205,6 +221,7 @@ class BackupService {
                 name: g['name'] as String,
                 targetAmount: g['targetAmount'] as int,
                 initialAmount: Value(g['initialAmount'] as int? ?? 0),
+                currencyCode: Value(g['currencyCode'] as String? ?? 'IDR'),
                 deadline: Value(_parseDateOrNull(g['deadline'])),
                 note: Value(g['note'] as String? ?? ''),
                 archived: Value(g['archived'] as bool? ?? false),
@@ -218,6 +235,8 @@ class BackupService {
               SavingsContributionsCompanion.insert(
                 goalId: c['goalId'] as int,
                 amount: c['amount'] as int,
+                walletId: Value(c['walletId'] as int?),
+                entryId: Value(c['entryId'] as int?),
                 date: _parseDate(c['date']),
                 note: Value(c['note'] as String? ?? ''),
               ).copyWith(id: Value(c['id'] as int)),
@@ -260,6 +279,7 @@ class BackupService {
                 name: d['name'] as String,
                 kind: DebtKind.values[d['kind'] as int],
                 amount: d['amount'] as int,
+                currencyCode: Value(d['currencyCode'] as String? ?? 'IDR'),
                 dueDate: Value(_parseDateOrNull(d['dueDate'])),
                 note: Value(d['note'] as String? ?? ''),
                 archived: Value(d['archived'] as bool? ?? false),
@@ -287,9 +307,63 @@ class BackupService {
                 type: InvestmentType.values[i['type'] as int],
                 investedAmount: i['investedAmount'] as int,
                 currentValue: i['currentValue'] as int,
+                currencyCode: Value(i['currencyCode'] as String? ?? 'IDR'),
                 note: Value(i['note'] as String? ?? ''),
                 archived: Value(i['archived'] as bool? ?? false),
               ).copyWith(id: Value(i['id'] as int)),
+            );
+      }
+      for (final r in list('categoryRules')) {
+        await db
+            .into(db.categoryRules)
+            .insert(
+              CategoryRulesCompanion.insert(
+                pattern: r['pattern'] as String,
+                categoryId: r['categoryId'] as int,
+                active: Value(r['active'] as bool? ?? true),
+              ).copyWith(id: Value(r['id'] as int)),
+            );
+      }
+      for (final b in list('splitBills')) {
+        await db
+            .into(db.householdSplitBills)
+            .insert(
+              HouseholdSplitBillsCompanion.insert(
+                title: b['title'] as String,
+                totalAmount: b['totalAmount'] as int,
+                payerMemberId: b['payerMemberId'] as int,
+                date: _parseDate(b['date']),
+                note: Value(b['note'] as String? ?? ''),
+                archived: Value(b['archived'] as bool? ?? false),
+              ).copyWith(id: Value(b['id'] as int)),
+            );
+      }
+      for (final s in list('splitShares')) {
+        await db
+            .into(db.householdSplitShares)
+            .insert(
+              HouseholdSplitSharesCompanion.insert(
+                splitBillId: s['splitBillId'] as int,
+                memberId: s['memberId'] as int,
+                amount: s['amount'] as int,
+                settled: Value(s['settled'] as bool? ?? false),
+              ).copyWith(id: Value(s['id'] as int)),
+            );
+      }
+      for (final t in list('templates')) {
+        await db
+            .into(db.transactionTemplates)
+            .insert(
+              TransactionTemplatesCompanion.insert(
+                name: t['name'] as String,
+                kind: TransactionKind.values[t['kind'] as int],
+                amount: t['amount'] as int,
+                walletId: Value(t['walletId'] as int?),
+                categoryId: Value(t['categoryId'] as int?),
+                note: Value(t['note'] as String? ?? ''),
+                tags: Value(t['tags'] as String? ?? ''),
+                memberId: Value(t['memberId'] as int?),
+              ).copyWith(id: Value(t['id'] as int)),
             );
       }
     });

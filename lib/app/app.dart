@@ -9,10 +9,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/app_lock.dart';
 import '../core/auth.dart';
 import '../core/cloud_sync.dart';
+import '../core/exchange_rates.dart';
 import '../core/motion.dart';
 import '../core/notification_checks.dart';
 import '../core/planning.dart';
 import '../core/providers.dart';
+import '../core/screen_security.dart';
 import '../core/widget_service.dart';
 import '../features/settings/app_lock_screen.dart';
 import 'router.dart';
@@ -29,6 +31,9 @@ class KeuanganApp extends ConsumerWidget {
     ref.watch(primaryCurrencyProvider);
     final language = ref.watch(languageProvider);
     final notificationPrefs = ref.watch(notificationPrefsProvider);
+    ref.listen<bool>(blockScreenshotsProvider, (_, next) {
+      unawaited(ScreenSecurity.setEnabled(next));
+    });
 
     // Check budget warnings again whenever transactions or budgets change.
     ref.listen<AsyncValue<List<BudgetProgress>>>(budgetProgressProvider, (
@@ -53,8 +58,10 @@ class KeuanganApp extends ConsumerWidget {
       themeMode: themeMode,
       routerConfig: router,
       builder: (context, child) => _AppGate(
-        child: _WidgetSummarySync(
-          child: _CloudChangeTracker(child: child ?? const SizedBox.shrink()),
+        child: _StartupTasks(
+          child: _WidgetSummarySync(
+            child: _CloudChangeTracker(child: child ?? const SizedBox.shrink()),
+          ),
         ),
       ),
       locale: Locale(language, language == 'id' ? 'ID' : 'US'),
@@ -66,6 +73,58 @@ class KeuanganApp extends ConsumerWidget {
       ],
     );
   }
+}
+
+
+/// Runs quiet startup work: refresh stale exchange rates once a day.
+class _StartupTasks extends ConsumerStatefulWidget {
+  const _StartupTasks({required this.child});
+
+  final Widget child;
+
+  @override
+  ConsumerState<_StartupTasks> createState() => _StartupTasksState();
+}
+
+class _StartupTasksState extends ConsumerState<_StartupTasks> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (liveRatesAvailable) {
+        unawaited(
+          ref
+              .read(exchangeRatesProvider.notifier)
+              .refreshIfStale()
+              .catchError((Object error) {
+                debugPrint('Pembaruan kurs gagal: $error');
+                return false;
+              }),
+        );
+      }
+      unawaited(_autoSync());
+      if (ref.read(blockScreenshotsProvider)) {
+        unawaited(ScreenSecurity.setEnabled(true));
+      }
+    });
+  }
+
+  Future<void> _autoSync() async {
+    if (!ref.read(autoCloudSyncProvider)) return;
+    try {
+      final service = CloudSyncService(
+        db: ref.read(databaseProvider),
+        prefs: ref.read(sharedPreferencesProvider),
+      );
+      await service.autoSyncIfNeeded();
+    } catch (error) {
+      debugPrint('Sinkronisasi otomatis gagal: $error');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Keeps the Android home screen widget in sync with the current balance.
@@ -121,6 +180,7 @@ class _CloudChangeTracker extends ConsumerStatefulWidget {
 
 class _CloudChangeTrackerState extends ConsumerState<_CloudChangeTracker> {
   bool _ready = false;
+  Timer? _syncTimer;
 
   @override
   void initState() {
@@ -128,6 +188,12 @@ class _CloudChangeTrackerState extends ConsumerState<_CloudChangeTracker> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _ready = true;
     });
+  }
+
+  @override
+  void dispose() {
+    _syncTimer?.cancel();
+    super.dispose();
   }
 
   void _mark() {
@@ -140,6 +206,21 @@ class _CloudChangeTrackerState extends ConsumerState<_CloudChangeTracker> {
         DateTime.now().millisecondsSinceEpoch,
       ),
     );
+    if (!ref.read(autoCloudSyncProvider)) return;
+    _syncTimer?.cancel();
+    _syncTimer = Timer(const Duration(seconds: 10), () {
+      if (!mounted) return;
+      final service = CloudSyncService(
+        db: ref.read(databaseProvider),
+        prefs: ref.read(sharedPreferencesProvider),
+      );
+      unawaited(
+        service.autoSyncIfNeeded().catchError((Object error) {
+          debugPrint('Sinkronisasi otomatis gagal: $error');
+          return null;
+        }),
+      );
+    });
   }
 
   @override
@@ -154,6 +235,9 @@ class _CloudChangeTrackerState extends ConsumerState<_CloudChangeTracker> {
     ref.listen(debtsProvider, (_, _) => _mark());
     ref.listen(investmentsProvider, (_, _) => _mark());
     ref.listen(householdMembersProvider, (_, _) => _mark());
+    ref.listen(categoryRulesProvider, (_, _) => _mark());
+    ref.listen(splitBillsProvider, (_, _) => _mark());
+    ref.listen(templatesProvider, (_, _) => _mark());
     return widget.child;
   }
 }

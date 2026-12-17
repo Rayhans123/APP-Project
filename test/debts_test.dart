@@ -11,6 +11,7 @@ void main() {
       name: 'Catatan $id',
       kind: kind,
       amount: amount,
+      currencyCode: 'IDR',
       dueDate: dueDate,
       note: '',
       archived: false,

@@ -47,6 +47,7 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
   late TransactionKind _kind = widget.initialKind;
   int? _categoryId;
   int? _walletId;
+  String _templateTags = '';
   String? _amountError;
   bool _saving = false;
 
@@ -74,6 +75,83 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
     super.dispose();
   }
 
+  void _applyTemplate(TransactionTemplate template) {
+    final wallets = ref.read(activeWalletsProvider).value ?? const <Wallet>[];
+    final categories =
+        ref.read(categoriesProvider).value ?? const <Category>[];
+    setState(() {
+      _kind = template.kind;
+      _amountController.text = formatAmountInput(template.amount);
+      _noteController.text = template.note;
+      _categoryId = categories.any((c) => c.id == template.categoryId)
+          ? template.categoryId
+          : null;
+      _walletId = wallets.any((w) => w.id == template.walletId)
+          ? template.walletId
+          : _walletId;
+      _templateTags = template.tags;
+    });
+  }
+
+  Future<void> _saveTemplate() async {
+    final amount = parseAmount(_amountController.text);
+    if (amount <= 0) {
+      setState(() => _amountError = 'Isi nominal dulu sebelum simpan template.');
+      return;
+    }
+    final controller = TextEditingController(
+      text: _noteController.text.trim().isEmpty
+          ? 'Template'
+          : _noteController.text.trim(),
+    );
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Simpan sebagai template'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 60,
+          decoration: const InputDecoration(
+            labelText: 'Nama template',
+            counterText: '',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(controller.text.trim()),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || name.isEmpty) return;
+    try {
+      await ref.read(databaseProvider).createTemplate(
+        TransactionTemplatesCompanion.insert(
+          name: name,
+          kind: _kind,
+          amount: amount,
+          walletId: Value(_walletId),
+          categoryId: Value(_categoryId),
+          note: Value(_noteController.text.trim()),
+          tags: Value(_templateTags),
+        ),
+      );
+      if (!mounted) return;
+      showAppSnackBar(context, 'Template disimpan.');
+    } catch (_) {
+      if (!mounted) return;
+      showAppSnackBar(context, 'Gagal menyimpan template.', error: true);
+    }
+  }
+
   Future<void> _save() async {
     final amount = parseAmount(_amountController.text);
     final walletId = _walletId;
@@ -99,7 +177,9 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
           categoryId: Value(_categoryId),
           date: DateTime.now(),
           note: Value(note),
-          tags: Value(mergeTags('', tagsFromRules(note, rules))),
+          tags: Value(
+            mergeTags(_templateTags, tagsFromRules(note, rules)),
+          ),
         ),
       );
       await ref
@@ -122,6 +202,8 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
         .where((c) => !c.archived && c.kind == _kind)
         .toList();
     final wallets = ref.watch(activeWalletsProvider).value ?? const <Wallet>[];
+    final templates =
+        ref.watch(templatesProvider).value ?? const <TransactionTemplate>[];
 
     return SafeArea(
       child: Padding(
@@ -159,6 +241,26 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
                   ),
                 ],
               ),
+              if (templates.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.lg),
+                Text('Template cepat', style: text.labelLarge),
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    for (final template in templates)
+                      InputChip(
+                        avatar: const Icon(Icons.bookmark_outline, size: 16),
+                        label: Text(template.name),
+                        onPressed: () => _applyTemplate(template),
+                        onDeleted: () => ref
+                            .read(databaseProvider)
+                            .deleteTemplate(template.id),
+                      ),
+                  ],
+                ),
+              ],
               const SizedBox(height: AppSpacing.lg),
               TextField(
                 controller: _amountController,
@@ -226,7 +328,16 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
                 ),
                 onSubmitted: (_) => _saving ? null : _save(),
               ),
-              const SizedBox(height: AppSpacing.xl),
+              const SizedBox(height: AppSpacing.sm),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _saving ? null : _saveTemplate,
+                  icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+                  label: const Text('Simpan sebagai template'),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
               FilledButton(
                 onPressed: _saving ? null : _save,
                 child: _saving

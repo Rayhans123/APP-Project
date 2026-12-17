@@ -1,3 +1,4 @@
+import 'currencies.dart';
 import 'db/database.dart';
 
 extension DebtKindLabel on DebtKind {
@@ -82,17 +83,21 @@ class DebtSummary {
   int get net => receivable - payable;
 }
 
-DebtSummary summarizeDebts(List<DebtProgress> items) {
+DebtSummary summarizeDebts(
+  List<DebtProgress> items, {
+  AmountConverter converter = noConversion,
+}) {
   var receivable = 0;
   var payable = 0;
   var overdue = 0;
   for (final item in items) {
     if (item.debt.archived) continue;
     if (item.overdue) overdue++;
+    final remaining = converter(item.remaining, item.debt.currencyCode);
     if (item.debt.kind == DebtKind.receivable) {
-      receivable += item.remaining;
+      receivable += remaining;
     } else {
-      payable += item.remaining;
+      payable += remaining;
     }
   }
   return DebtSummary(

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/responsive.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
+import '../../core/currencies.dart';
 import '../../core/db/database.dart';
 import '../../core/format.dart';
 import '../../core/planning.dart';
@@ -64,17 +65,12 @@ class _SavingsGoalsScreenState extends ConsumerState<SavingsGoalsScreen> {
           final active = items.where((i) => !i.goal.archived).toList();
           final archived = items.where((i) => i.goal.archived).toList();
           final visible = _showArchived ? archived : active;
-          final totalSaved = active.fold<int>(
-            0,
-            (sum, item) => sum + item.total,
-          );
-          final totalTarget = active.fold<int>(
-            0,
-            (sum, item) => sum + item.goal.targetAmount,
-          );
-          final overallRatio = totalTarget <= 0
+          final convert = ref.watch(amountConverterProvider);
+          final savedTotal = totalSaved(active, converter: convert);
+          final targetTotal = totalTarget(active, converter: convert);
+          final overallRatio = targetTotal <= 0
               ? 0.0
-              : (totalSaved / totalTarget).clamp(0.0, 1.0);
+              : (savedTotal / targetTotal).clamp(0.0, 1.0);
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(
@@ -96,7 +92,7 @@ class _SavingsGoalsScreenState extends ConsumerState<SavingsGoalsScreen> {
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        formatRupiah(totalSaved),
+                        formatRupiah(savedTotal),
                         style: text.displayLarge,
                       ),
                     ),
@@ -120,7 +116,7 @@ class _SavingsGoalsScreenState extends ConsumerState<SavingsGoalsScreen> {
                           ),
                         ),
                         Text(
-                          'dari ${formatRupiah(totalTarget)}',
+                          'dari ${formatRupiah(targetTotal)}',
                           style: text.bodySmall,
                         ),
                       ],
@@ -335,7 +331,7 @@ class _SavingsGoalCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '${formatRupiah(progress.total)} terkumpul',
+                  '${formatMoney(progress.total, goal.currencyCode)} terkumpul',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: text.bodySmall,
@@ -359,7 +355,7 @@ class _SavingsGoalCard extends StatelessWidget {
                 child: Text(
                   progress.achieved
                       ? 'Target tercapai'
-                      : 'Sisa ${formatRupiah(progress.remaining)} dari ${formatRupiah(goal.targetAmount)}',
+                      : 'Sisa ${formatMoney(progress.remaining, goal.currencyCode)} dari ${formatMoney(goal.targetAmount, goal.currencyCode)}',
                   maxLines: 2,
                   style: text.bodySmall?.copyWith(
                     color: accent,

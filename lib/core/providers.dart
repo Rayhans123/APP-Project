@@ -6,14 +6,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'balance.dart';
+import 'cloud_sync.dart';
 import 'currencies.dart';
 import 'db/database.dart';
 import 'debts.dart';
+import 'exchange_rates.dart';
 import 'forecast.dart';
 import 'format.dart';
 import 'household.dart';
 import 'planning.dart';
 import 'recurring.dart';
+import 'splits.dart';
 
 final databaseProvider = Provider<AppDatabase>((ref) {
   throw UnimplementedError('databaseProvider must be overridden in main()');
@@ -52,6 +55,31 @@ final primaryCurrencyProvider =
 
 /// Manual exchange rates relative to the primary currency. Values map a
 /// currency code to how many primary units one unit of it is worth.
+const String ratesUpdatedKey = 'currency_rates_updated_at';
+
+class RatesUpdatedAtController extends Notifier<DateTime?> {
+  @override
+  DateTime? build() {
+    final ms = ref.watch(sharedPreferencesProvider).getInt(ratesUpdatedKey);
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  void set(DateTime? value) {
+    state = value;
+    final prefs = ref.read(sharedPreferencesProvider);
+    if (value == null) {
+      prefs.remove(ratesUpdatedKey);
+    } else {
+      prefs.setInt(ratesUpdatedKey, value.millisecondsSinceEpoch);
+    }
+  }
+}
+
+final ratesUpdatedAtProvider =
+    NotifierProvider<RatesUpdatedAtController, DateTime?>(
+      RatesUpdatedAtController.new,
+    );
+
 class ExchangeRatesController extends Notifier<Map<String, double>> {
   static const _key = 'currency_rates';
 
@@ -82,9 +110,58 @@ class ExchangeRatesController extends Notifier<Map<String, double>> {
     await ref.read(sharedPreferencesProvider).setString(_key, jsonEncode(next));
   }
 
+  /// Replaces every stored rate at once, e.g. after fetching the latest rates
+  /// or after the primary currency changes.
+  Future<void> setRates(
+    Map<String, double> rates, {
+    DateTime? updatedAt,
+  }) async {
+    final next = <String, double>{
+      for (final entry in rates.entries)
+        if (entry.value > 0) entry.key: entry.value,
+    };
+    state = next;
+    final prefs = ref.read(sharedPreferencesProvider);
+    if (next.isEmpty) {
+      await prefs.remove(_key);
+      ref.read(ratesUpdatedAtProvider.notifier).set(null);
+    } else {
+      await prefs.setString(_key, jsonEncode(next));
+      ref.read(ratesUpdatedAtProvider.notifier).set(updatedAt ?? DateTime.now());
+    }
+  }
+
+  /// Fetches the latest rates when the stored ones are older than [maxAge].
+  /// Returns true when new rates were saved. Does nothing when live rates are
+  /// not available on this platform.
+  Future<bool> refreshIfStale({
+    Duration maxAge = const Duration(hours: 24),
+    bool force = false,
+  }) async {
+    if (!force && !liveRatesAvailable) return false;
+    final prefs = ref.read(sharedPreferencesProvider);
+    final updatedMs = prefs.getInt(ratesUpdatedKey);
+    if (!force && updatedMs != null) {
+      final age = DateTime.now().difference(
+        DateTime.fromMillisecondsSinceEpoch(updatedMs),
+      );
+      if (age < maxAge) return false;
+    }
+    try {
+      final primary = ref.read(primaryCurrencyProvider);
+      final rates = await ExchangeRateService().fetchRatesFor(primary);
+      if (rates.isEmpty) return false;
+      await setRates(rates, updatedAt: DateTime.now());
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> clear() async {
     state = const {};
     await ref.read(sharedPreferencesProvider).remove(_key);
+    ref.read(ratesUpdatedAtProvider.notifier).set(null);
   }
 }
 
@@ -242,6 +319,10 @@ final recentTransactionsProvider = StreamProvider<List<TransactionDetails>>(
       .watchTransactions(const TransactionFilter(), limit: 5),
 );
 
+final templatesProvider = StreamProvider<List<TransactionTemplate>>(
+  (ref) => ref.watch(databaseProvider).watchTemplates(),
+);
+
 final filteredTransactionsProvider =
     StreamProvider.family<List<TransactionDetails>, TransactionFilter>(
       (ref, filter) => ref.watch(databaseProvider).watchTransactions(filter),
@@ -294,6 +375,10 @@ final budgetProgressProvider = Provider<AsyncValue<List<BudgetProgress>>>((
 
 final tagRulesProvider = StreamProvider<List<TagRule>>(
   (ref) => ref.watch(databaseProvider).watchTagRules(),
+);
+
+final categoryRulesProvider = StreamProvider<List<CategoryRule>>(
+  (ref) => ref.watch(databaseProvider).watchCategoryRules(),
 );
 
 final allSavingsGoalsProvider = StreamProvider<List<SavingsGoal>>(
@@ -443,6 +528,32 @@ final householdSummaryProvider = Provider<AsyncValue<HouseholdSummary>>((ref) {
       converter: ref.watch(amountConverterProvider),
     ),
   );
+});
+
+final splitBillsProvider = StreamProvider<List<HouseholdSplitBill>>(
+  (ref) => ref.watch(databaseProvider).watchSplitBills(),
+);
+
+final splitSharesProvider = StreamProvider<List<HouseholdSplitShare>>(
+  (ref) => ref.watch(databaseProvider).watchSplitShares(),
+);
+
+final splitBalancesProvider = Provider<AsyncValue<List<SplitBalance>>>((ref) {
+  final bills = ref.watch(splitBillsProvider);
+  final shares = ref.watch(splitSharesProvider);
+  final error = bills.error ?? shares.error;
+  if (error != null) {
+    return AsyncValue.error(
+      error,
+      bills.stackTrace ?? shares.stackTrace ?? StackTrace.current,
+    );
+  }
+  final billList = bills.value;
+  final shareList = shares.value;
+  if (billList == null || shareList == null) {
+    return const AsyncValue.loading();
+  }
+  return AsyncValue.data(computeSplitBalances(billList, shareList));
 });
 
 final forecastProvider = Provider<AsyncValue<ForecastSummary>>((ref) {
@@ -598,6 +709,26 @@ class WalletBalanceVisibilityController extends Notifier<bool> {
     ref.read(sharedPreferencesProvider).setBool(_key, state);
   }
 }
+
+/// When true, local changes are uploaded to Supabase automatically.
+class AutoCloudSyncController extends Notifier<bool> {
+  @override
+  bool build() =>
+      ref.watch(sharedPreferencesProvider).getBool(CloudSyncService.autoSyncKey) ??
+      false;
+
+  void toggle() {
+    state = !state;
+    ref
+        .read(sharedPreferencesProvider)
+        .setBool(CloudSyncService.autoSyncKey, state);
+  }
+}
+
+final autoCloudSyncProvider =
+    NotifierProvider<AutoCloudSyncController, bool>(
+      AutoCloudSyncController.new,
+    );
 
 /// When true, due recurring transactions are posted automatically on app
 /// open instead of waiting for the user to confirm.

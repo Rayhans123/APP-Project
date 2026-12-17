@@ -168,13 +168,21 @@ List<CsvRowData> readCsvRows(List<List<dynamic>> rows, CsvLayout layout) {
       amount = credit.abs();
       kind = TransactionKind.income;
     } else {
-      final value = parseCsvAmount(cell(layout.amountIndex));
+      final rawAmount = cell(layout.amountIndex);
+      final value = parseCsvAmount(rawAmount);
       if (value == null || value == 0) continue;
       amount = value.abs();
-      // A negative amount on a bank statement is money leaving the account.
+      final marker = rawAmount.toLowerCase();
+      final markedDebit =
+          marker.contains(' db') || marker.contains('dr') || marker.contains('debit');
+      final markedCredit =
+          marker.contains(' cr') || marker.contains('credit') || marker.contains('kredit');
+      // A negative amount or a DB marker on a bank statement is money leaving.
       kind =
           kindFromText ??
-          (value < 0 ? TransactionKind.expense : TransactionKind.income);
+          (markedDebit || (!markedCredit && value < 0)
+              ? TransactionKind.expense
+              : TransactionKind.income);
     }
 
     if (amount == 0) continue;
@@ -201,16 +209,47 @@ DateTime? _parseDate(String raw) {
   return DateTime(year, month, day);
 }
 
+
+/// Bank or e-wallet whose statement layout is recognized from the file text.
+String? detectCsvPreset(String content) {
+  final lower = content.toLowerCase();
+  if (lower.contains('bca')) return 'BCA';
+  if (lower.contains('mandiri')) return 'Mandiri';
+  if (lower.contains('bri')) return 'BRI';
+  if (lower.contains('gopay')) return 'GoPay';
+  if (lower.contains('shopeepay')) return 'ShopeePay';
+  if (lower.contains('ovo')) return 'OVO';
+  if (lower.contains('dana')) return 'DANA';
+  return null;
+}
+
+/// Finds the header row, skipping title or account info lines that bank
+/// statements often put before the table. Returns null when no row looks like
+/// a transaction header.
+({int index, CsvLayout layout})? findCsvHeader(List<List<dynamic>> rows) {
+  final limit = rows.length < 40 ? rows.length : 40;
+  for (var i = 0; i < limit; i++) {
+    final cells = rows[i].map((e) => e.toString().trim().toLowerCase()).toList();
+    final layout = detectCsvLayout(cells);
+    if (layout != null) return (index: i, layout: layout);
+  }
+  return null;
+}
+
 class CsvImportResult {
   const CsvImportResult({
     required this.imported,
     this.skipped = 0,
     this.duplicates = 0,
+    this.preset,
   });
 
   final int imported;
   final int skipped;
   final int duplicates;
+
+  /// Recognized bank or e-wallet layout, when any.
+  final String? preset;
 }
 
 class CsvImportService {
@@ -239,11 +278,11 @@ class CsvImportService {
     ).decode(content);
     if (rows.isEmpty) return const CsvImportResult(imported: 0);
 
-    final header = rows.first
-        .map((e) => e.toString().trim().toLowerCase())
-        .toList();
-    final layout = detectCsvLayout(header);
-    if (layout == null) return const CsvImportResult(imported: 0);
+    final headerInfo = findCsvHeader(rows);
+    if (headerInfo == null) return const CsvImportResult(imported: 0);
+    final layout = headerInfo.layout;
+    final dataRows = [rows[headerInfo.index], ...rows.skip(headerInfo.index + 1)];
+    final preset = detectCsvPreset(content);
 
     var targetWalletId = walletId;
     if (targetWalletId == null) {
@@ -261,7 +300,9 @@ class CsvImportService {
     };
 
     final rules = await db.getTagRules();
-    final parsed = readCsvRows(rows, layout);
+    final categoryRules = await db.getCategoryRules();
+    final categories = await db.watchCategories(includeArchived: true).first;
+    final parsed = readCsvRows(dataRows, layout);
     var imported = 0;
     var duplicates = 0;
     var skipped = 0;
@@ -274,12 +315,19 @@ class CsvImportService {
       }
       seen.add(fingerprint);
 
+      final categoryId = categoryFromRules(
+        note: row.note,
+        kind: row.kind,
+        rules: categoryRules,
+        categories: categories,
+      );
       try {
         await db.createTransaction(
           TransactionEntriesCompanion.insert(
             kind: row.kind,
             amount: row.amount,
             walletId: targetWalletId,
+            categoryId: Value(categoryId),
             date: row.date,
             note: Value(row.note),
             tags: Value(mergeTags('', tagsFromRules(row.note, rules))),
@@ -295,6 +343,7 @@ class CsvImportService {
       imported: imported,
       skipped: skipped,
       duplicates: duplicates,
+      preset: preset,
     );
   }
 }

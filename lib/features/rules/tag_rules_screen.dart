@@ -7,19 +7,19 @@ import '../../core/db/database.dart';
 import '../../core/providers.dart';
 import '../../widgets/app_widgets.dart';
 
-/// Rules that add a tag automatically when the note of a new transaction
-/// contains a keyword.
+/// Rules that add a tag or a category automatically when the note of a new
+/// transaction contains a keyword.
 class TagRulesScreen extends ConsumerWidget {
   const TagRulesScreen({super.key});
 
-  Future<void> _edit(
+  Future<void> _editTag(
     BuildContext context,
     WidgetRef ref, {
     TagRule? rule,
   }) async {
     final result = await showDialog<({String pattern, String tag})>(
       context: context,
-      builder: (_) => _RuleDialog(rule: rule),
+      builder: (_) => _TagRuleDialog(rule: rule),
     );
     if (result == null) return;
 
@@ -37,7 +37,7 @@ class TagRulesScreen extends ConsumerWidget {
       if (!context.mounted) return;
       showAppSnackBar(
         context,
-        rule == null ? 'Aturan dibuat.' : 'Aturan disimpan.',
+        rule == null ? 'Aturan tag dibuat.' : 'Aturan tag disimpan.',
       );
     } catch (_) {
       if (!context.mounted) return;
@@ -45,7 +45,58 @@ class TagRulesScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _delete(
+  Future<void> _editCategory(
+    BuildContext context,
+    WidgetRef ref, {
+    CategoryRule? rule,
+  }) async {
+    final categories = ref
+        .read(categoriesProvider)
+        .value
+        ?.where((c) => !c.archived)
+        .toList();
+    if (categories == null || categories.isEmpty) {
+      showAppSnackBar(context, 'Buat kategori dulu.', error: true);
+      return;
+    }
+    final result = await showDialog<({String pattern, int categoryId})>(
+      context: context,
+      builder: (_) => _CategoryRuleDialog(
+        rule: rule,
+        categories: categories,
+      ),
+    );
+    if (result == null) return;
+
+    final db = ref.read(databaseProvider);
+    try {
+      if (rule == null) {
+        await db.createCategoryRule(
+          CategoryRulesCompanion.insert(
+            pattern: result.pattern,
+            categoryId: result.categoryId,
+          ),
+        );
+      } else {
+        await db.updateCategoryRule(
+          rule.copyWith(
+            pattern: result.pattern,
+            categoryId: result.categoryId,
+          ),
+        );
+      }
+      if (!context.mounted) return;
+      showAppSnackBar(
+        context,
+        rule == null ? 'Aturan kategori dibuat.' : 'Aturan kategori disimpan.',
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      showAppSnackBar(context, 'Gagal menyimpan aturan.', error: true);
+    }
+  }
+
+  Future<void> _deleteTag(
     BuildContext context,
     WidgetRef ref,
     TagRule rule,
@@ -62,128 +113,202 @@ class TagRulesScreen extends ConsumerWidget {
     showAppSnackBar(context, 'Aturan dihapus.');
   }
 
+  Future<void> _deleteCategory(
+    BuildContext context,
+    WidgetRef ref,
+    CategoryRule rule,
+  ) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Hapus aturan?',
+      message:
+          'Transaksi lama tidak berubah. Aturan ini hanya berhenti dipakai.',
+    );
+    if (!confirmed) return;
+    await ref.read(databaseProvider).deleteCategoryRule(rule.id);
+    if (!context.mounted) return;
+    showAppSnackBar(context, 'Aturan dihapus.');
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
     final palette = context.palette;
-    final rulesAsync = ref.watch(tagRulesProvider);
+    final rules = ref.watch(tagRulesProvider).value ?? const <TagRule>[];
+    final categoryRules =
+        ref.watch(categoryRulesProvider).value ?? const <CategoryRule>[];
+    final categories = ref.watch(categoriesProvider).value ?? const <Category>[];
+    final categoryName = {
+      for (final category in categories) category.id: category.name,
+    };
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Aturan Tag Otomatis')),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'fab-tag-rules',
-        onPressed: () => _edit(context, ref),
-        icon: const Icon(Icons.add),
-        label: const Text('Aturan'),
-      ),
-      body: rulesAsync.when(
-        loading: () => const AppLoading(),
-        error: (error, _) => AppErrorState(message: '$error'),
-        data: (rules) {
-          if (rules.isEmpty) {
-            return ListView(
-              padding: const EdgeInsets.only(top: AppSpacing.xxl),
+      appBar: AppBar(title: const Text('Aturan Otomatis')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.page,
+          AppSpacing.sm,
+          AppSpacing.page,
+          AppSpacing.xxxl,
+        ),
+        children: [
+          AppCard(
+            border: true,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AppEmptyState(
-                  icon: Icons.rule,
-                  title: 'Belum ada aturan',
-                  message:
-                      'Buat aturan supaya transaksi baru langsung dapat tag. '
-                      'Contoh: catatan berisi "indomaret" diberi tag belanja.',
-                  actionLabel: 'Buat aturan',
-                  onAction: () => _edit(context, ref),
+                Icon(
+                  Icons.info_outline,
+                  size: 18,
+                  color: palette.textSecondary,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'Aturan berlaku saat transaksi disimpan, termasuk saat '
+                    'impor CSV. Kata kunci dicocokkan dengan catatan dan '
+                    'tidak membedakan huruf besar atau kecil.',
+                    style: text.bodySmall,
+                  ),
                 ),
               ],
-            );
-          }
-
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.page,
-              AppSpacing.sm,
-              AppSpacing.page,
-              96,
             ),
-            children: [
-              AppCard(
-                border: true,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.info_outline,
-                      size: 18,
-                      color: palette.textSecondary,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        'Aturan berlaku saat transaksi disimpan, termasuk saat '
-                        'impor CSV. Kata kunci dicocokkan dengan catatan dan '
-                        'tidak membedakan huruf besar atau kecil.',
-                        style: text.bodySmall,
-                      ),
-                    ),
-                  ],
-                ),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          SectionHeader(
+            title: 'Aturan Tag (${rules.length})',
+            actionLabel: 'Tambah',
+            onAction: () => _editTag(context, ref),
+          ),
+          if (rules.isEmpty)
+            AppCard(
+              border: true,
+              child: AppEmptyState(
+                icon: Icons.rule,
+                title: 'Belum ada aturan tag',
+                message:
+                    'Contoh: catatan berisi "indomaret" diberi tag belanja.',
+                actionLabel: 'Buat aturan',
+                onAction: () => _editTag(context, ref),
+                compact: true,
               ),
-              const SizedBox(height: AppSpacing.lg),
-              SectionHeader(title: 'Aturan (${rules.length})'),
-              for (final rule in rules)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                  child: AppCard(
-                    padding: EdgeInsets.zero,
-                    child: ListTile(
-                      leading: Icon(
-                        Icons.rule,
-                        color: rule.active
-                            ? palette.primary
-                            : palette.textDisabled,
-                      ),
-                      title: Text('"${rule.pattern}" → #${rule.tag}'),
-                      subtitle: Text(
-                        rule.active ? 'Aktif' : 'Nonaktif',
-                        style: text.bodySmall,
-                      ),
-                      onTap: () => _edit(context, ref, rule: rule),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Switch(
-                            value: rule.active,
-                            onChanged: (value) => ref
-                                .read(databaseProvider)
-                                .setTagRuleActive(rule.id, value),
-                          ),
-                          IconButton(
-                            tooltip: 'Hapus aturan',
-                            onPressed: () => _delete(context, ref, rule),
-                            icon: const Icon(Icons.delete_outline, size: 20),
-                          ),
-                        ],
-                      ),
+            )
+          else
+            for (final rule in rules)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: AppCard(
+                  padding: EdgeInsets.zero,
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.rule,
+                      color: rule.active
+                          ? palette.primary
+                          : palette.textDisabled,
+                    ),
+                    title: Text('"${rule.pattern}" → #${rule.tag}'),
+                    subtitle: Text(
+                      rule.active ? 'Aktif' : 'Nonaktif',
+                      style: text.bodySmall,
+                    ),
+                    onTap: () => _editTag(context, ref, rule: rule),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Switch(
+                          value: rule.active,
+                          onChanged: (value) => ref
+                              .read(databaseProvider)
+                              .setTagRuleActive(rule.id, value),
+                        ),
+                        IconButton(
+                          tooltip: 'Hapus aturan',
+                          onPressed: () => _deleteTag(context, ref, rule),
+                          icon: const Icon(Icons.delete_outline, size: 20),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-            ],
-          );
-        },
+              ),
+          const SizedBox(height: AppSpacing.xl),
+          SectionHeader(
+            title: 'Aturan Kategori (${categoryRules.length})',
+            actionLabel: 'Tambah',
+            onAction: () => _editCategory(context, ref),
+          ),
+          if (categoryRules.isEmpty)
+            AppCard(
+              border: true,
+              child: AppEmptyState(
+                icon: Icons.category_outlined,
+                title: 'Belum ada aturan kategori',
+                message:
+                    'Contoh: catatan berisi "indomaret" otomatis masuk '
+                    'kategori Belanja saat impor CSV.',
+                actionLabel: 'Buat aturan',
+                onAction: () => _editCategory(context, ref),
+                compact: true,
+              ),
+            )
+          else
+            for (final rule in categoryRules)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: AppCard(
+                  padding: EdgeInsets.zero,
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.category_outlined,
+                      color: rule.active
+                          ? palette.primary
+                          : palette.textDisabled,
+                    ),
+                    title: Text(
+                      '"${rule.pattern}" → '
+                      '${categoryName[rule.categoryId] ?? 'Kategori dihapus'}',
+                    ),
+                    subtitle: Text(
+                      rule.active ? 'Aktif' : 'Nonaktif',
+                      style: text.bodySmall,
+                    ),
+                    onTap: () => _editCategory(context, ref, rule: rule),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Switch(
+                          value: rule.active,
+                          onChanged: (value) => ref
+                              .read(databaseProvider)
+                              .setCategoryRuleActive(rule.id, value),
+                        ),
+                        IconButton(
+                          tooltip: 'Hapus aturan',
+                          onPressed: () =>
+                              _deleteCategory(context, ref, rule),
+                          icon: const Icon(Icons.delete_outline, size: 20),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+        ],
       ),
     );
   }
 }
 
-class _RuleDialog extends StatefulWidget {
-  const _RuleDialog({this.rule});
+class _TagRuleDialog extends StatefulWidget {
+  const _TagRuleDialog({this.rule});
 
   final TagRule? rule;
 
   @override
-  State<_RuleDialog> createState() => _RuleDialogState();
+  State<_TagRuleDialog> createState() => _TagRuleDialogState();
 }
 
-class _RuleDialogState extends State<_RuleDialog> {
+class _TagRuleDialogState extends State<_TagRuleDialog> {
   late final _pattern = TextEditingController(text: widget.rule?.pattern ?? '')
     ..addListener(_onChanged);
   late final _tag = TextEditingController(text: widget.rule?.tag ?? '')
@@ -219,7 +344,7 @@ class _RuleDialogState extends State<_RuleDialog> {
     final canSave =
         _pattern.text.trim().isNotEmpty && _tag.text.trim().isNotEmpty;
     return AlertDialog(
-      title: Text(widget.rule == null ? 'Aturan baru' : 'Edit aturan'),
+      title: Text(widget.rule == null ? 'Aturan tag baru' : 'Edit aturan tag'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -241,7 +366,7 @@ class _RuleDialogState extends State<_RuleDialog> {
             ),
             onSubmitted: (_) => canSave ? _submit() : null,
           ),
-          if (_error != null) ...[
+          if (_error != null) ... [
             const SizedBox(height: AppSpacing.sm),
             Text(
               _error!,
@@ -258,6 +383,104 @@ class _RuleDialogState extends State<_RuleDialog> {
         ),
         FilledButton(
           onPressed: canSave ? _submit : null,
+          child: const Text('Simpan'),
+        ),
+      ],
+    );
+  }
+}
+
+class _CategoryRuleDialog extends StatefulWidget {
+  const _CategoryRuleDialog({this.rule, required this.categories});
+
+  final CategoryRule? rule;
+  final List<Category> categories;
+
+  @override
+  State<_CategoryRuleDialog> createState() => _CategoryRuleDialogState();
+}
+
+class _CategoryRuleDialogState extends State<_CategoryRuleDialog> {
+  late final _pattern = TextEditingController(text: widget.rule?.pattern ?? '')
+    ..addListener(_onChanged);
+  late int? _categoryId = widget.rule?.categoryId;
+  String? _error;
+
+  void _onChanged() => setState(() {});
+
+  @override
+  void dispose() {
+    _pattern.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final pattern = _pattern.text.trim();
+    if (pattern.isEmpty) {
+      setState(() => _error = 'Isi kata kunci dulu.');
+      return;
+    }
+    if (_categoryId == null) {
+      setState(() => _error = 'Pilih kategori dulu.');
+      return;
+    }
+    Navigator.of(context).pop((pattern: pattern, categoryId: _categoryId!));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final categories = widget.categories;
+    final selected = categories.any((c) => c.id == _categoryId)
+        ? _categoryId
+        : null;
+    return AlertDialog(
+      title: Text(
+        widget.rule == null ? 'Aturan kategori baru' : 'Edit aturan kategori',
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _pattern,
+            autofocus: widget.rule == null,
+            decoration: const InputDecoration(
+              labelText: 'Kata kunci di catatan',
+              hintText: 'mis. indomaret',
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          DropdownButtonFormField<int>(
+            initialValue: selected,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Kategori'),
+            items: [
+              for (final category in categories)
+                DropdownMenuItem<int>(
+                  value: category.id,
+                  child: Text(category.name),
+                ),
+            ],
+            onChanged: (value) => setState(() => _categoryId = value),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              _error!,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: Theme.of(context).colorScheme.error),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: _pattern.text.trim().isEmpty || _categoryId == null
+              ? null
+              : _submit,
           child: const Text('Simpan'),
         ),
       ],

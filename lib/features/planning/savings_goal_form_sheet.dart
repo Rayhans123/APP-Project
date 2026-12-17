@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/responsive.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
+import '../../core/currencies.dart';
 import '../../core/db/database.dart';
 import '../../core/format.dart';
 import '../../core/planning.dart';
@@ -57,6 +58,7 @@ class _NabungSheet extends ConsumerStatefulWidget {
 class _NabungSheetState extends ConsumerState<_NabungSheet> {
   final _amountController = TextEditingController();
   int? _goalId;
+  int? _walletId;
   DateTime _date = DateTime.now();
   String? _amountError;
   bool _saving = false;
@@ -87,15 +89,12 @@ class _NabungSheetState extends ConsumerState<_NabungSheet> {
 
     setState(() => _saving = true);
     try {
-      await ref
-          .read(databaseProvider)
-          .addContribution(
-            SavingsContributionsCompanion.insert(
-              goalId: goal.id,
-              amount: amount,
-              date: _date,
-            ),
-          );
+      await ref.read(databaseProvider).contributeToSavings(
+        goalId: goal.id,
+        amount: amount,
+        date: _date,
+        walletId: _walletId,
+      );
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (_) {
@@ -122,6 +121,13 @@ class _NabungSheetState extends ConsumerState<_NabungSheet> {
       if (item.goal.id == _goalId) selected = item;
     }
     if (selected == null && goals.isNotEmpty) selected = goals.first;
+    final wallets = (ref.watch(activeWalletsProvider).value ?? const <Wallet>[])
+        .where(
+          (wallet) =>
+              wallet.currencyCode ==
+              (selected?.goal.currencyCode ?? wallet.currencyCode),
+        )
+        .toList();
 
     return SafeArea(
       child: Padding(
@@ -168,8 +174,10 @@ class _NabungSheetState extends ConsumerState<_NabungSheet> {
                         label: Text(item.goal.name),
                         selected: selected?.goal.id == item.goal.id,
                         showCheckmark: false,
-                        onSelected: (_) =>
-                            setState(() => _goalId = item.goal.id),
+                        onSelected: (_) => setState(() {
+                          _goalId = item.goal.id;
+                          _walletId = null;
+                        }),
                       ),
                   ],
                 ),
@@ -183,10 +191,42 @@ class _NabungSheetState extends ConsumerState<_NabungSheet> {
                   autofocus: true,
                   decoration: InputDecoration(
                     hintText: '0',
-                    prefixText: 'Rp ',
+                    prefixText: currencyInfo(
+                      selected?.goal.currencyCode ?? activeCurrencyCode,
+                    ).symbol,
                     errorText: _amountError,
                   ),
                 ),
+                if (wallets.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
+                    'Kurangi saldo dompet (opsional)',
+                    style: text.labelLarge,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  DropdownButtonFormField<int?>(
+                    key: ValueKey(_walletId),
+                    initialValue: wallets.any((w) => w.id == _walletId)
+                        ? _walletId
+                        : null,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      hintText: 'Tidak mengurangi dompet',
+                    ),
+                    items: [
+                      const DropdownMenuItem<int?>(
+                        value: null,
+                        child: Text('Tidak mengurangi dompet'),
+                      ),
+                      for (final wallet in wallets)
+                        DropdownMenuItem<int?>(
+                          value: wallet.id,
+                          child: Text(wallet.name),
+                        ),
+                    ],
+                    onChanged: (value) => setState(() => _walletId = value),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.lg),
                 Text('Tanggal', style: text.labelLarge),
                 const SizedBox(height: AppSpacing.sm),
@@ -213,7 +253,9 @@ class _NabungSheetState extends ConsumerState<_NabungSheet> {
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  'Dana hanya menambah progres target, tidak mengubah saldo dompet.',
+                  _walletId == null
+                      ? 'Dana hanya menambah progres target. Pilih dompet agar saldonya ikut berkurang.'
+                      : 'Nominal dipindahkan dari dompet ke dompet "Tabungan Target" sebagai transfer.',
                   textAlign: TextAlign.center,
                   style: text.bodySmall?.copyWith(color: palette.textDisabled),
                 ),
@@ -253,6 +295,8 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
   late final _noteController = TextEditingController(
     text: widget.goal?.note ?? '',
   );
+  late String _currencyCode =
+      widget.goal?.currencyCode ?? ref.read(primaryCurrencyProvider);
   late DateTime? _deadline = widget.goal?.deadline;
 
   String? _nameError;
@@ -310,6 +354,7 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
             name: name,
             targetAmount: target,
             initialAmount: initial,
+            currencyCode: _currencyCode,
             deadline: Value(_deadline),
             note: _noteController.text.trim(),
           ),
@@ -320,6 +365,7 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
             name: name,
             targetAmount: target,
             initialAmount: Value(initial),
+            currencyCode: Value(_currencyCode),
             deadline: Value(_deadline),
             note: Value(_noteController.text.trim()),
           ),
@@ -382,7 +428,7 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
                 inputFormatters: const [RupiahInputFormatter()],
                 decoration: InputDecoration(
                   hintText: '0',
-                  prefixText: 'Rp ',
+                  prefixText: currencyInfo(_currencyCode).symbol,
                   errorText: _targetError,
                 ),
               ),
@@ -395,10 +441,15 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
                 inputFormatters: const [RupiahInputFormatter()],
                 decoration: InputDecoration(
                   hintText: '0',
-                  prefixText: 'Rp ',
+                  prefixText: currencyInfo(_currencyCode).symbol,
                   errorText: _initialError,
                   helperText: 'Bukan pemasukan; hanya progres awal target.',
                 ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              CurrencyDropdown(
+                value: _currencyCode,
+                onChanged: (code) => setState(() => _currencyCode = code),
               ),
               const SizedBox(height: AppSpacing.lg),
               Text('Tenggat waktu (opsional)', style: text.labelLarge),
@@ -479,6 +530,7 @@ class _ContributionFormSheet extends ConsumerStatefulWidget {
 class _ContributionFormSheetState
     extends ConsumerState<_ContributionFormSheet> {
   final _amountController = TextEditingController();
+  int? _walletId;
   DateTime _date = DateTime.now();
   String? _amountError;
   bool _saving = false;
@@ -509,15 +561,12 @@ class _ContributionFormSheetState
 
     setState(() => _saving = true);
     try {
-      await ref
-          .read(databaseProvider)
-          .addContribution(
-            SavingsContributionsCompanion.insert(
-              goalId: widget.goal.id,
-              amount: amount,
-              date: _date,
-            ),
-          );
+      await ref.read(databaseProvider).contributeToSavings(
+        goalId: widget.goal.id,
+        amount: amount,
+        date: _date,
+        walletId: _walletId,
+      );
       if (!mounted) return;
       showAppSnackBar(context, 'Kontribusi ditambahkan.');
       Navigator.of(context).pop();
@@ -532,6 +581,9 @@ class _ContributionFormSheetState
   Widget build(BuildContext context) {
     final palette = context.palette;
     final text = Theme.of(context).textTheme;
+    final wallets = (ref.watch(activeWalletsProvider).value ?? const <Wallet>[])
+        .where((wallet) => wallet.currencyCode == widget.goal.currencyCode)
+        .toList();
 
     return SafeArea(
       child: Padding(
@@ -559,10 +611,40 @@ class _ContributionFormSheetState
                 autofocus: true,
                 decoration: InputDecoration(
                   hintText: '0',
-                  prefixText: 'Rp ',
+                  prefixText: currencyInfo(widget.goal.currencyCode).symbol,
                   errorText: _amountError,
                 ),
               ),
+              if (wallets.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  'Kurangi saldo dompet (opsional)',
+                  style: text.labelLarge,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                DropdownButtonFormField<int?>(
+                  key: ValueKey(_walletId),
+                  initialValue: wallets.any((w) => w.id == _walletId)
+                      ? _walletId
+                      : null,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    hintText: 'Tidak mengurangi dompet',
+                  ),
+                  items: [
+                    const DropdownMenuItem<int?>(
+                      value: null,
+                      child: Text('Tidak mengurangi dompet'),
+                    ),
+                    for (final wallet in wallets)
+                      DropdownMenuItem<int?>(
+                        value: wallet.id,
+                        child: Text(wallet.name),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() => _walletId = value),
+                ),
+              ],
               const SizedBox(height: AppSpacing.lg),
               Text('Tanggal', style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
@@ -587,7 +669,9 @@ class _ContributionFormSheetState
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'Kontribusi hanya menambah progres target dan tidak mengubah saldo dompet.',
+                _walletId == null
+                    ? 'Kontribusi hanya menambah progres target. Pilih dompet agar saldonya ikut berkurang.'
+                    : 'Nominal dipindahkan dari dompet ke dompet "Tabungan Target" sebagai transfer.',
                 textAlign: TextAlign.center,
                 style: text.bodySmall?.copyWith(color: palette.textDisabled),
               ),

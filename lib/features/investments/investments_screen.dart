@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/responsive.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
+import '../../core/currencies.dart';
 import '../../core/db/database.dart';
 import '../../core/format.dart';
 import '../../core/investments.dart';
@@ -34,7 +35,10 @@ class InvestmentsScreen extends ConsumerWidget {
         data: (items) {
           final active = items.where((i) => !i.archived).toList();
           final archived = items.where((i) => i.archived).toList();
-          final summary = summarizeInvestments(active);
+          final summary = summarizeInvestments(
+            active,
+            converter: ref.watch(amountConverterProvider),
+          );
 
           if (items.isEmpty) {
             return ListView(
@@ -323,7 +327,7 @@ class _InvestmentCard extends StatelessWidget {
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        formatRupiah(item.currentValue),
+                        formatMoney(item.currentValue, item.investment.currencyCode),
                         style: text.titleLarge?.copyWith(
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
@@ -337,7 +341,7 @@ class _InvestmentCard extends StatelessWidget {
                 children: [
                   Text('Modal', style: text.bodySmall),
                   const SizedBox(height: 2),
-                  Text(formatRupiah(item.invested), style: text.bodyMedium),
+                  Text(formatMoney(item.invested, item.investment.currencyCode), style: text.bodyMedium),
                 ],
               ),
             ],
@@ -352,7 +356,7 @@ class _InvestmentCard extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.xs),
               Text(
-                '${item.isGain ? '+' : '-'}${formatRupiah(item.gain.abs())} '
+                '${item.isGain ? '+' : '-'}${formatMoney(item.gain.abs(), item.investment.currencyCode)} '
                 '(${item.isGain ? '+' : '-'}${item.returnPercent.abs()}%)',
                 style: text.bodySmall?.copyWith(
                   color: accent,
@@ -404,6 +408,8 @@ class _InvestmentFormSheetState extends ConsumerState<_InvestmentFormSheet> {
     text: widget.investment?.note ?? '',
   );
   late InvestmentType _type = widget.investment?.type ?? InvestmentType.stock;
+  late String _currencyCode =
+      widget.investment?.currencyCode ?? ref.read(primaryCurrencyProvider);
   String? _nameError;
   String? _investedError;
   String? _valueError;
@@ -443,6 +449,7 @@ class _InvestmentFormSheetState extends ConsumerState<_InvestmentFormSheet> {
             type: _type,
             investedAmount: invested,
             currentValue: value,
+            currencyCode: _currencyCode,
             note: _noteController.text.trim(),
           ),
         );
@@ -453,6 +460,7 @@ class _InvestmentFormSheetState extends ConsumerState<_InvestmentFormSheet> {
             type: _type,
             investedAmount: invested,
             currentValue: value,
+            currencyCode: Value(_currencyCode),
             note: Value(_noteController.text.trim()),
           ),
         );
@@ -528,7 +536,7 @@ class _InvestmentFormSheetState extends ConsumerState<_InvestmentFormSheet> {
                 inputFormatters: const [RupiahInputFormatter()],
                 decoration: InputDecoration(
                   hintText: '0',
-                  prefixText: activeCurrencySymbol,
+                  prefixText: currencyInfo(_currencyCode).symbol,
                   errorText: _investedError,
                 ),
               ),
@@ -541,9 +549,14 @@ class _InvestmentFormSheetState extends ConsumerState<_InvestmentFormSheet> {
                 inputFormatters: const [RupiahInputFormatter()],
                 decoration: InputDecoration(
                   hintText: '0',
-                  prefixText: activeCurrencySymbol,
+                  prefixText: currencyInfo(_currencyCode).symbol,
                   errorText: _valueError,
                 ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              CurrencyDropdown(
+                value: _currencyCode,
+                onChanged: (code) => setState(() => _currencyCode = code),
               ),
               const SizedBox(height: AppSpacing.lg),
               Text('Catatan (opsional)', style: text.labelLarge),

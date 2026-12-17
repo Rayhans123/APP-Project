@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/responsive.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
+import '../../core/currencies.dart';
 import '../../core/db/database.dart';
 import '../../core/debts.dart';
 import '../../core/format.dart';
@@ -41,7 +42,10 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
         loading: () => const AppLoading(),
         error: (error, _) => AppErrorState(message: '$error'),
         data: (items) {
-          final summary = summarizeDebts(items);
+          final summary = summarizeDebts(
+            items,
+            converter: ref.watch(amountConverterProvider),
+          );
           final visible = items.where((item) {
             return switch (_filter) {
               _DebtFilter.all => true,
@@ -225,7 +229,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.payments_outlined),
-                    title: Text(formatRupiah(payment.amount)),
+                    title: Text(formatMoney(payment.amount, item.debt.currencyCode)),
                     subtitle: Text(
                       payment.note.trim().isEmpty
                           ? formatDate(payment.date)
@@ -461,7 +465,7 @@ class _DebtCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      formatRupiah(item.remaining),
+                      formatMoney(item.remaining, item.debt.currencyCode),
                       style: text.titleLarge?.copyWith(color: accent),
                     ),
                   ],
@@ -472,7 +476,7 @@ class _DebtCard extends StatelessWidget {
                 children: [
                   Text('Nominal awal', style: text.bodySmall),
                   const SizedBox(height: 2),
-                  Text(formatRupiah(item.total), style: text.bodyMedium),
+                  Text(formatMoney(item.total, item.debt.currencyCode), style: text.bodyMedium),
                 ],
               ),
             ],
@@ -492,7 +496,7 @@ class _DebtCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Terbayar ${formatRupiah(item.paid)} (${item.percent}%)',
+                  'Terbayar ${formatMoney(item.paid, item.debt.currencyCode)} (${item.percent}%)',
                   style: text.bodySmall,
                 ),
               ),
@@ -574,6 +578,8 @@ class _DebtFormSheetState extends ConsumerState<_DebtFormSheet> {
     text: widget.debt?.note ?? '',
   );
   late DebtKind _kind = widget.debt?.kind ?? DebtKind.receivable;
+  late String _currencyCode =
+      widget.debt?.currencyCode ?? ref.read(primaryCurrencyProvider);
   late DateTime? _dueDate = widget.debt?.dueDate;
   String? _nameError;
   String? _amountError;
@@ -617,6 +623,7 @@ class _DebtFormSheetState extends ConsumerState<_DebtFormSheet> {
             name: name,
             kind: _kind,
             amount: amount,
+            currencyCode: _currencyCode,
             dueDate: Value(_dueDate),
             note: _noteController.text.trim(),
           ),
@@ -627,6 +634,7 @@ class _DebtFormSheetState extends ConsumerState<_DebtFormSheet> {
             name: name,
             kind: _kind,
             amount: amount,
+            currencyCode: Value(_currencyCode),
             dueDate: Value(_dueDate),
             note: Value(_noteController.text.trim()),
           ),
@@ -708,9 +716,14 @@ class _DebtFormSheetState extends ConsumerState<_DebtFormSheet> {
                 inputFormatters: const [RupiahInputFormatter()],
                 decoration: InputDecoration(
                   hintText: '0',
-                  prefixText: 'Rp ',
+                  prefixText: currencyInfo(_currencyCode).symbol,
                   errorText: _amountError,
                 ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              CurrencyDropdown(
+                value: _currencyCode,
+                onChanged: (code) => setState(() => _currencyCode = code),
               ),
               const SizedBox(height: AppSpacing.lg),
               Text('Jatuh tempo (opsional)', style: text.labelLarge),
@@ -812,7 +825,7 @@ class _PaymentFormSheetState extends ConsumerState<_PaymentFormSheet> {
       _amountError = amount <= 0
           ? 'Nominal harus lebih dari nol.'
           : amount > widget.progress.remaining
-          ? 'Melebihi sisa (${formatRupiah(widget.progress.remaining)}).'
+          ? 'Melebihi sisa (${formatMoney(widget.progress.remaining, widget.progress.debt.currencyCode)}).'
           : null;
     });
     if (_amountError != null) return;
@@ -860,7 +873,7 @@ class _PaymentFormSheetState extends ConsumerState<_PaymentFormSheet> {
               const SizedBox(height: AppSpacing.xs),
               Text(
                 '${widget.progress.debt.name} · sisa '
-                '${formatRupiah(widget.progress.remaining)}',
+                '${formatMoney(widget.progress.remaining, widget.progress.debt.currencyCode)}',
                 style: text.bodyMedium,
               ),
               const SizedBox(height: AppSpacing.xl),
@@ -873,7 +886,7 @@ class _PaymentFormSheetState extends ConsumerState<_PaymentFormSheet> {
                 inputFormatters: const [RupiahInputFormatter()],
                 decoration: InputDecoration(
                   hintText: '0',
-                  prefixText: 'Rp ',
+                  prefixText: currencyInfo(widget.progress.debt.currencyCode).symbol,
                   errorText: _amountError,
                 ),
               ),

@@ -336,6 +336,13 @@ class _BudgetCard extends StatelessWidget {
               ),
             ],
           ),
+          if (progress.rolloverAmount > 0) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Termasuk sisa periode lalu ${formatRupiah(progress.rolloverAmount)}',
+              style: text.bodySmall?.copyWith(color: palette.income),
+            ),
+          ],
           const SizedBox(height: AppSpacing.xs),
           Text(
             progress.remaining < 0

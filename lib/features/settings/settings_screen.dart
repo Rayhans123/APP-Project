@@ -10,11 +10,14 @@ import '../../core/app_lock.dart';
 import '../../core/auth.dart';
 import '../../core/cloud_sync.dart';
 import '../../core/currencies.dart';
+import '../../core/exchange_rates.dart';
 import '../../core/backup.dart';
 import '../../core/csv_import.dart';
 import '../../core/db/database.dart';
+import '../../core/format.dart';
 import '../../core/motion.dart';
 import '../../core/providers.dart';
+import '../../core/screen_security.dart';
 import '../../widgets/app_widgets.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -39,8 +42,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final loginEnabled = auth.isEnabled;
     final reduceMotion = ref.watch(reduceMotionProvider);
     final autoPostRecurring = ref.watch(autoPostRecurringProvider);
+    final autoCloudSync = ref.watch(autoCloudSyncProvider);
+    final blockScreenshots = ref.watch(blockScreenshotsProvider);
     final primaryCurrency = ref.watch(primaryCurrencyProvider);
     final rates = ref.watch(exchangeRatesProvider);
+    final ratesUpdatedAt = ref.watch(ratesUpdatedAtProvider);
     final language = ref.watch(languageProvider);
     final notificationPrefs = ref.watch(notificationPrefsProvider);
     final textScale = ref.watch(textScaleProvider);
@@ -89,7 +95,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 title: 'Kurs Mata Uang',
                 subtitle: rates.isEmpty
                     ? 'Atur nilai tukar untuk dompet mata uang asing'
-                    : '${rates.length} kurs tersimpan',
+                    : ratesUpdatedAt == null
+                    ? '${rates.length} kurs tersimpan'
+                    : '${rates.length} kurs · diperbarui '
+                          '${formatDate(ratesUpdatedAt)} ${formatTime(ratesUpdatedAt)}',
                 trailing: _ValueTrailing(
                   palette: palette,
                   value: 'Atur',
@@ -307,6 +316,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     : null,
               ),
               _SettingsTile(
+                icon: Icons.screenshot_monitor_outlined,
+                color: palette.primary,
+                title: 'Larang Tangkapan Layar',
+                subtitle: blockScreenshots
+                    ? 'Aktif. Screenshot dan pratinjau aplikasi diblokir di Android.'
+                    : 'Cegah screenshot dan pratinjau aplikasi di Android',
+                trailing: Switch(
+                  value: blockScreenshots,
+                  onChanged: (_) =>
+                      ref.read(blockScreenshotsProvider.notifier).toggle(),
+                ),
+                onTap: () =>
+                    ref.read(blockScreenshotsProvider.notifier).toggle(),
+              ),
+              _SettingsTile(
                 icon: Icons.visibility_off_outlined,
                 color: palette.textSecondary,
                 title: 'Sembunyikan Saldo',
@@ -474,6 +498,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     'Ambil versi terbaru di antara data lokal dan cloud',
                 trailing: const Icon(Icons.chevron_right, size: 18),
                 onTap: () => _syncNow(context, ref),
+              ),
+              _SettingsTile(
+                icon: Icons.cloud_sync_outlined,
+                color: palette.primary,
+                title: 'Sinkronisasi Otomatis',
+                subtitle: autoCloudSync
+                    ? 'Perubahan data diunggah otomatis saat aplikasi dibuka dan setelah ada perubahan.'
+                    : 'Sinkronkan manual lewat tombol di bawah.',
+                trailing: Switch(
+                  value: autoCloudSync,
+                  onChanged: (_) =>
+                      ref.read(autoCloudSyncProvider.notifier).toggle(),
+                ),
+                onTap: () =>
+                    ref.read(autoCloudSyncProvider.notifier).toggle(),
               ),
               _SettingsTile(
                 icon: Icons.cloud_upload_outlined,
@@ -695,6 +734,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (!context.mounted) return;
 
     final parts = <String>[];
+    if (result.preset != null) parts.add('format ${result.preset}');
     if (result.imported > 0) parts.add('${result.imported} diimpor');
     if (result.duplicates > 0) {
       parts.add('${result.duplicates} duplikat dilewati');
@@ -750,10 +790,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
       ),
     );
-    if (chosen == null) return;
+    if (chosen == null || chosen == current) return;
+    // Convert every stored balance with the latest rates when currency changes.
+    Map<String, double>? latest;
+    if (liveRatesAvailable) {
+      try {
+        latest = await ExchangeRateService().fetchRatesFor(chosen);
+      } catch (_) {
+        latest = null;
+      }
+    }
+    final nextRates =
+        (latest != null && latest.isNotEmpty)
+        ? latest
+        : rebaseRates(
+            oldPrimary: current,
+            newPrimary: chosen,
+            oldRates: ref.read(exchangeRatesProvider),
+          );
     ref.read(primaryCurrencyProvider.notifier).setCode(chosen);
+    await ref.read(exchangeRatesProvider.notifier).setRates(nextRates);
     if (!context.mounted) return;
-    showAppSnackBar(context, 'Mata uang utama: $chosen.');
+    final message = latest != null && latest.isNotEmpty
+        ? 'Mata uang utama: $chosen. Nilai uang dikonversi dengan kurs terbaru.'
+        : nextRates.isNotEmpty
+        ? 'Mata uang utama: $chosen. Nilai uang dikonversi dengan kurs tersimpan.'
+        : 'Mata uang utama: $chosen. Kurs terbaru belum dapat diambil.';
+    showAppSnackBar(context, message, error: nextRates.isEmpty);
   }
 
   Future<void> _showRates(BuildContext context, WidgetRef ref) {
@@ -1145,6 +1208,7 @@ class _RatesSheetState extends ConsumerState<_RatesSheet> {
   final Map<String, TextEditingController> _controllers = {};
   late final String _primary;
   bool _saving = false;
+  bool _fetching = false;
 
   @override
   void initState() {
@@ -1188,6 +1252,36 @@ class _RatesSheetState extends ConsumerState<_RatesSheet> {
     if (!mounted) return;
     Navigator.of(context).pop();
     showAppSnackBar(context, 'Kurs mata uang disimpan.');
+  }
+
+  Future<void> _fetchLatest() async {
+    if (!liveRatesAvailable) {
+      showAppSnackBar(
+        context,
+        'Kurs terbaru hanya tersedia di versi web (Vercel) atau jika RATES_API_URL diatur.',
+        error: true,
+      );
+      return;
+    }
+    setState(() => _fetching = true);
+    try {
+      final rates = await ExchangeRateService().fetchRatesFor(_primary);
+      for (final entry in _controllers.entries) {
+        final value = rates[entry.key];
+        entry.value.text = value == null ? '' : _formatRate(value);
+      }
+      if (!mounted) return;
+      showAppSnackBar(context, 'Kurs terbaru diambil. Tekan Simpan Kurs untuk menyimpan.');
+    } catch (_) {
+      if (!mounted) return;
+      showAppSnackBar(
+        context,
+        'Kurs terbaru tidak dapat diambil. Periksa koneksi internet.',
+        error: true,
+      );
+    } finally {
+      if (mounted) setState(() => _fetching = false);
+    }
   }
 
   @override
@@ -1244,6 +1338,14 @@ class _RatesSheetState extends ConsumerState<_RatesSheet> {
                   ),
                   const SizedBox(height: AppSpacing.md),
                 ],
+              const SizedBox(height: AppSpacing.sm),
+              OutlinedButton.icon(
+                onPressed: _fetching || _saving ? null : _fetchLatest,
+                icon: const Icon(Icons.cloud_download_outlined, size: 18),
+                label: Text(
+                  _fetching ? 'Mengambil kurs…' : 'Ambil Kurs Terbaru',
+                ),
+              ),
               const SizedBox(height: AppSpacing.sm),
               FilledButton(
                 onPressed: _saving ? null : _save,

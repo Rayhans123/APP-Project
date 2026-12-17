@@ -8,6 +8,42 @@ import '../core/db/database.dart';
 import '../core/format.dart';
 import '../core/providers.dart';
 
+
+/// Currency selector used by forms that store an amount in a chosen currency.
+class CurrencyDropdown extends StatelessWidget {
+  const CurrencyDropdown({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.label = 'Mata uang',
+  });
+
+  final String value;
+  final ValueChanged<String> onChanged;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = currencyInfo(value).code;
+    return DropdownButtonFormField<String>(
+      key: ValueKey(selected),
+      initialValue: selected,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: label),
+      items: [
+        for (final currency in appCurrencies)
+          DropdownMenuItem<String>(
+            value: currency.code,
+            child: Text('${currency.code} · ${currency.name}'),
+          ),
+      ],
+      onChanged: (next) {
+        if (next != null) onChanged(next);
+      },
+    );
+  }
+}
+
 class AppCard extends StatelessWidget {
   const AppCard({
     super.key,

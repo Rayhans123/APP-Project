@@ -10,6 +10,7 @@ import '../../core/db/database.dart';
 import '../../core/format.dart';
 import '../../core/household.dart';
 import '../../core/providers.dart';
+import '../../core/splits.dart';
 import '../../widgets/app_widgets.dart';
 
 class HouseholdScreen extends ConsumerWidget {
@@ -21,6 +22,14 @@ class HouseholdScreen extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final summaryAsync = ref.watch(householdSummaryProvider);
     final membersAsync = ref.watch(allHouseholdMembersProvider);
+    final splitBills = ref.watch(splitBillsProvider).value ??
+        const <HouseholdSplitBill>[];
+    final splitShares = ref.watch(splitSharesProvider).value ??
+        const <HouseholdSplitShare>[];
+    final balances =
+        ref.watch(splitBalancesProvider).value ?? const <SplitBalance>[];
+    final members = membersAsync.value ?? const <HouseholdMember>[];
+    final memberNames = {for (final member in members) member.id: member.name};
 
     return Scaffold(
       appBar: AppBar(title: const Text('Anggaran Bersama')),
@@ -161,6 +170,91 @@ class HouseholdScreen extends ConsumerWidget {
                 ),
               const SizedBox(height: AppSpacing.sm),
             ],
+            const SizedBox(height: AppSpacing.lg),
+            SectionHeader(
+              title: 'Patungan / Split Bill (${splitBills.length})',
+              actionLabel: members.isEmpty ? null : 'Tambah',
+              onAction: members.isEmpty ? null : () => _showSplitForm(context),
+            ),
+            if (members.isEmpty)
+              AppCard(
+                border: true,
+                child: Text(
+                  'Tambahkan anggota dulu untuk mencatat patungan.',
+                  style: text.bodySmall,
+                ),
+              )
+            else if (splitBills.isEmpty)
+              AppCard(
+                border: true,
+                child: AppEmptyState(
+                  icon: Icons.receipt_long_outlined,
+                  title: 'Belum ada patungan',
+                  message:
+                      'Catat tagihan bersama, pilih siapa yang membayar dan '
+                      'siapa saja yang ikut menanggung.',
+                  actionLabel: 'Tambah patungan',
+                  onAction: () => _showSplitForm(context),
+                  compact: true,
+                ),
+              )
+            else ...[
+              if (balances.isNotEmpty) ...[
+                AppCard(
+                  border: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Posisi per anggota', style: text.labelLarge),
+                      const SizedBox(height: AppSpacing.sm),
+                      for (final balance in balances)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  memberNames[balance.memberId] ??
+                                      'Anggota dihapus',
+                                  style: text.bodyMedium,
+                                ),
+                              ),
+                              Text(
+                                balance.receives
+                                    ? 'Menerima ${formatRupiah(balance.net)}'
+                                    : 'Berutang ${formatRupiah(balance.net.abs())}',
+                                style: text.bodyMedium?.copyWith(
+                                  color: balance.receives
+                                      ? palette.income
+                                      : palette.expense,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+              ],
+              for (final bill in splitBills)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: _SplitBillCard(
+                    bill: bill,
+                    shares: splitShares
+                        .where((share) => share.splitBillId == bill.id)
+                        .toList(),
+                    memberNames: memberNames,
+                    onToggleShare: (share) => ref
+                        .read(databaseProvider)
+                        .setSplitShareSettled(share.id, !share.settled),
+                    onDelete: () => _deleteSplit(context, ref, bill),
+                  ),
+                ),
+            ],
+            const SizedBox(height: AppSpacing.lg),
             AppCard(
               border: true,
               child: Row(
@@ -188,6 +282,32 @@ class HouseholdScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _showSplitForm(BuildContext context) {
+    return showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      constraints: context.sheetConstraints,
+      builder: (_) => const _SplitFormSheet(),
+    );
+  }
+
+  Future<void> _deleteSplit(
+    BuildContext context,
+    WidgetRef ref,
+    HouseholdSplitBill bill,
+  ) async {
+    final ok = await showConfirmDialog(
+      context,
+      title: 'Hapus patungan?',
+      message: 'Patungan "${bill.title}" beserta pembagiannya akan dihapus.',
+    );
+    if (!ok) return;
+    await ref.read(databaseProvider).deleteSplitBill(bill.id);
+    if (!context.mounted) return;
+    showAppSnackBar(context, 'Patungan dihapus.');
   }
 
   Future<void> _showMemberForm(
@@ -435,6 +555,338 @@ class _MemberFormSheetState extends ConsumerState<_MemberFormSheet> {
               FilledButton(
                 onPressed: _saving ? null : _save,
                 child: Text(_saving ? 'Menyimpan…' : 'Simpan'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+class _SplitBillCard extends StatelessWidget {
+  const _SplitBillCard({
+    required this.bill,
+    required this.shares,
+    required this.memberNames,
+    required this.onToggleShare,
+    required this.onDelete,
+  });
+
+  final HouseholdSplitBill bill;
+  final List<HouseholdSplitShare> shares;
+  final Map<int, String> memberNames;
+  final ValueChanged<HouseholdSplitShare> onToggleShare;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final text = Theme.of(context).textTheme;
+    return AppCard(
+      border: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(bill.title, style: text.titleMedium),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${memberNames[bill.payerMemberId] ?? 'Anggota dihapus'} '
+                      'membayar · ${formatDate(bill.date)}',
+                      style: text.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    formatRupiah(bill.totalAmount),
+                    style: text.titleMedium?.copyWith(color: palette.primary),
+                  ),
+                  IconButton(
+                    tooltip: 'Hapus patungan',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onDelete,
+                    icon: const Icon(Icons.delete_outline, size: 18),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const Divider(height: AppSpacing.lg),
+          for (final share in shares)
+            Row(
+              children: [
+                Checkbox(
+                  value: share.settled,
+                  onChanged: (_) => onToggleShare(share),
+                ),
+                Expanded(
+                  child: Text(
+                    memberNames[share.memberId] ?? 'Anggota dihapus',
+                    style: text.bodyMedium,
+                  ),
+                ),
+                Text(
+                  formatRupiah(share.amount),
+                  style: text.bodyMedium?.copyWith(
+                    color: share.settled
+                        ? palette.textDisabled
+                        : palette.textPrimary,
+                    decoration: share.settled
+                        ? TextDecoration.lineThrough
+                        : null,
+                  ),
+                ),
+              ],
+            ),
+          Text(
+            'Centang bagian yang sudah dibayar ke pembayar.',
+            style: text.bodySmall?.copyWith(color: palette.textDisabled),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SplitFormSheet extends ConsumerStatefulWidget {
+  const _SplitFormSheet();
+
+  @override
+  ConsumerState<_SplitFormSheet> createState() => _SplitFormSheetState();
+}
+
+class _SplitFormSheetState extends ConsumerState<_SplitFormSheet> {
+  final _titleController = TextEditingController();
+  final _amountController = TextEditingController();
+  int? _payerId;
+  final Set<int> _selected = {};
+  DateTime _date = DateTime.now();
+  String? _error;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final members =
+          ref.read(householdMembersProvider).value ?? const <HouseholdMember>[];
+      if (members.isEmpty) return;
+      setState(() {
+        _payerId ??= members.first.id;
+        if (_selected.isEmpty) {
+          _selected.addAll(members.map((member) => member.id));
+        }
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _amountController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(now.year, now.month, now.day),
+    );
+    if (picked != null) setState(() => _date = picked);
+  }
+
+  Future<void> _save() async {
+    final title = _titleController.text.trim();
+    final total = parseAmount(_amountController.text);
+    final payerId = _payerId;
+    final selected = _selected.toList()..sort();
+    setState(() {
+      _error = title.isEmpty
+          ? 'Isi nama patungan dulu.'
+          : total <= 0
+          ? 'Nominal harus lebih dari nol.'
+          : payerId == null
+          ? 'Pilih siapa yang membayar.'
+          : selected.isEmpty
+          ? 'Pilih minimal satu anggota yang ikut menanggung.'
+          : null;
+    });
+    if (_error != null) return;
+
+    setState(() => _saving = true);
+    final amounts = evenShares(total, selected.length);
+    try {
+      await ref.read(databaseProvider).createSplitBill(
+        HouseholdSplitBillsCompanion.insert(
+          title: title,
+          totalAmount: total,
+          payerMemberId: payerId!,
+          date: _date,
+        ),
+        [
+          for (var i = 0; i < selected.length; i++)
+            HouseholdSplitSharesCompanion.insert(
+              splitBillId: 0,
+              memberId: selected[i],
+              amount: amounts[i],
+            ),
+        ],
+      );
+      if (!mounted) return;
+      showAppSnackBar(context, 'Patungan disimpan.');
+      Navigator.of(context).pop();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showAppSnackBar(context, 'Gagal menyimpan patungan.', error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final text = Theme.of(context).textTheme;
+    final members =
+        ref.watch(householdMembersProvider).value ?? const <HouseholdMember>[];
+    final total = parseAmount(_amountController.text);
+    final selectedList = _selected.toList()..sort();
+    final preview = selectedList.isEmpty
+        ? const <int>[]
+        : evenShares(total, selectedList.length);
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.page,
+          AppSpacing.xs,
+          AppSpacing.page,
+          AppSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Patungan Baru', style: text.titleLarge),
+              const SizedBox(height: AppSpacing.xl),
+              Text('Nama patungan', style: text.labelLarge),
+              const SizedBox(height: AppSpacing.sm),
+              TextField(
+                controller: _titleController,
+                maxLength: 80,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  hintText: 'Contoh: Makan malam',
+                  counterText: '',
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Text('Total tagihan', style: text.labelLarge),
+              const SizedBox(height: AppSpacing.sm),
+              TextField(
+                controller: _amountController,
+                keyboardType: TextInputType.number,
+                inputFormatters: const [RupiahInputFormatter()],
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: '0',
+                  prefixText: activeCurrencySymbol,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Text('Yang membayar', style: text.labelLarge),
+              const SizedBox(height: AppSpacing.sm),
+              DropdownButtonFormField<int>(
+                key: ValueKey(_payerId),
+                initialValue: members.any((m) => m.id == _payerId)
+                    ? _payerId
+                    : null,
+                isExpanded: true,
+                decoration: const InputDecoration(hintText: 'Pilih anggota'),
+                items: [
+                  for (final member in members)
+                    DropdownMenuItem<int>(
+                      value: member.id,
+                      child: Text(member.name),
+                    ),
+                ],
+                onChanged: (value) => setState(() => _payerId = value),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Text('Ikut menanggung', style: text.labelLarge),
+              const SizedBox(height: AppSpacing.xs),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  for (final member in members)
+                    FilterChip(
+                      label: Text(member.name),
+                      selected: _selected.contains(member.id),
+                      onSelected: (value) => setState(() {
+                        if (value) {
+                          _selected.add(member.id);
+                        } else {
+                          _selected.remove(member.id);
+                        }
+                      }),
+                    ),
+                ],
+              ),
+              if (preview.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.sm),
+                for (var i = 0; i < selectedList.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            members
+                                    .where((m) => m.id == selectedList[i])
+                                    .map((m) => m.name)
+                                    .firstOrNull ??
+                                '-',
+                            style: text.bodySmall,
+                          ),
+                        ),
+                        Text(formatRupiah(preview[i]), style: text.bodySmall),
+                      ],
+                    ),
+                  ),
+              ],
+              const SizedBox(height: AppSpacing.lg),
+              OutlinedButton.icon(
+                onPressed: _pickDate,
+                icon: const Icon(Icons.calendar_today_outlined, size: 18),
+                label: Text(formatDate(_date)),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  _error!,
+                  style: text.bodySmall?.copyWith(color: palette.error),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.xl),
+              FilledButton(
+                onPressed: _saving ? null : _save,
+                child: Text(_saving ? 'Menyimpan…' : 'Simpan Patungan'),
               ),
             ],
           ),

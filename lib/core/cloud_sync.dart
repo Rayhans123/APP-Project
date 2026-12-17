@@ -54,6 +54,7 @@ class CloudSyncService {
   static const localChangeKey = 'sync_local_changed_at';
   static const pushedAtKey = 'sync_pushed_at';
   static const lastSyncKey = 'sync_last_at';
+  static const autoSyncKey = 'auto_cloud_sync';
 
   final AppDatabase db;
   final SharedPreferences prefs;
@@ -216,6 +217,17 @@ class CloudSyncService {
         message: 'Tidak dapat terhubung ke cloud. Periksa internet.',
       );
     }
+  }
+
+  /// Syncs quietly when the user turned on auto sync and local data changed
+  /// since the last push. Returns null when nothing was done.
+  Future<SyncResult?> autoSyncIfNeeded() async {
+    if (!(prefs.getBool(autoSyncKey) ?? false)) return null;
+    if (!canSync) return null;
+    final localChanged = prefs.getInt(localChangeKey) ?? 0;
+    final pushedAt = prefs.getInt(pushedAtKey) ?? 0;
+    if (localChanged <= pushedAt) return null;
+    return syncNow();
   }
 
   SyncResult _notReady() {

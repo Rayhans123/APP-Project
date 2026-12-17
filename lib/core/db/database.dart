@@ -69,6 +69,7 @@ class Debts extends Table {
   TextColumn get name => text().withLength(min: 1, max: 80)();
   IntColumn get kind => intEnum<DebtKind>()();
   IntColumn get amount => integer()();
+  TextColumn get currencyCode => text().withDefault(const Constant('IDR'))();
   DateTimeColumn get dueDate => dateTime().nullable()();
   TextColumn get note => text().withDefault(const Constant(''))();
   BoolColumn get archived => boolean().withDefault(const Constant(false))();
@@ -93,6 +94,7 @@ class Investments extends Table {
   IntColumn get type => intEnum<InvestmentType>()();
   IntColumn get investedAmount => integer()();
   IntColumn get currentValue => integer()();
+  TextColumn get currencyCode => text().withDefault(const Constant('IDR'))();
   TextColumn get note => text().withDefault(const Constant(''))();
   BoolColumn get archived => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
@@ -114,6 +116,8 @@ class Budgets extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get categoryId => integer().references(Categories, #id)();
   IntColumn get amount => integer()();
+  TextColumn get currencyCode => text().withDefault(const Constant('IDR'))();
+  BoolColumn get rollover => boolean().withDefault(const Constant(false))();
   IntColumn get period => intEnum<BudgetPeriod>()();
   TextColumn get tag => text().withDefault(const Constant(''))();
   DateTimeColumn get startDate => dateTime()();
@@ -128,6 +132,7 @@ class SavingsGoals extends Table {
   TextColumn get name => text().withLength(min: 1, max: 80)();
   IntColumn get targetAmount => integer()();
   IntColumn get initialAmount => integer().withDefault(const Constant(0))();
+  TextColumn get currencyCode => text().withDefault(const Constant('IDR'))();
   DateTimeColumn get deadline => dateTime().nullable()();
   TextColumn get note => text().withDefault(const Constant(''))();
   BoolColumn get archived => boolean().withDefault(const Constant(false))();
@@ -141,6 +146,8 @@ class SavingsContributions extends Table {
   IntColumn get goalId =>
       integer().references(SavingsGoals, #id, onDelete: KeyAction.cascade)();
   IntColumn get amount => integer()();
+  IntColumn get walletId => integer().nullable()();
+  IntColumn get entryId => integer().nullable()();
   DateTimeColumn get date => dateTime()();
   TextColumn get note => text().withDefault(const Constant(''))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
@@ -174,6 +181,52 @@ class TagRules extends Table {
   TextColumn get pattern => text().withLength(min: 1, max: 60)();
   TextColumn get tag => text().withLength(min: 1, max: 30)();
   BoolColumn get active => boolean().withDefault(const Constant(true))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+/// Gives a category automatically when the note matches [pattern].
+class CategoryRules extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get pattern => text().withLength(min: 1, max: 60)();
+  IntColumn get categoryId => integer().references(Categories, #id)();
+  BoolColumn get active => boolean().withDefault(const Constant(true))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+/// A shared bill split between household members.
+class HouseholdSplitBills extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get title => text().withLength(min: 1, max: 80)();
+  IntColumn get totalAmount => integer()();
+  IntColumn get payerMemberId => integer()();
+  DateTimeColumn get date => dateTime()();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  BoolColumn get archived => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+/// One member's share of a split bill. [settled] means it has been paid back.
+class HouseholdSplitShares extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get splitBillId =>
+      integer().references(HouseholdSplitBills, #id, onDelete: KeyAction.cascade)();
+  IntColumn get memberId => integer()();
+  IntColumn get amount => integer()();
+  BoolColumn get settled => boolean().withDefault(const Constant(false))();
+}
+
+/// A saved transaction used as a quick-entry template.
+class TransactionTemplates extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().withLength(min: 1, max: 60)();
+  IntColumn get kind => intEnum<TransactionKind>()();
+  IntColumn get amount => integer()();
+  IntColumn get walletId => integer().nullable().references(Wallets, #id)();
+  IntColumn get categoryId =>
+      integer().nullable().references(Categories, #id)();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  TextColumn get tags => text().withDefault(const Constant(''))();
+  IntColumn get memberId => integer().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
@@ -276,6 +329,10 @@ class WalletBalance {
     DebtPayments,
     Investments,
     HouseholdMembers,
+    CategoryRules,
+    HouseholdSplitBills,
+    HouseholdSplitShares,
+    TransactionTemplates,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -291,7 +348,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   /// Indexes used by wallet balances and the transaction history filters.
   Future<void> _createIndexes() async {
@@ -360,6 +417,30 @@ class AppDatabase extends _$AppDatabase {
           transactionEntries.attachmentPath,
         );
         await m.addColumn(transactionEntries, transactionEntries.memberId);
+      }
+      if (from < 9) {
+        // Tables created earlier in this upgrade already use the new schema.
+        if (from >= 8) {
+          await m.addColumn(debts, debts.currencyCode);
+          await m.addColumn(investments, investments.currencyCode);
+        }
+        if (from >= 2) {
+          await m.addColumn(budgets, budgets.currencyCode);
+          await m.addColumn(budgets, budgets.rollover);
+          await m.addColumn(savingsGoals, savingsGoals.currencyCode);
+          await m.addColumn(
+            savingsContributions,
+            savingsContributions.walletId,
+          );
+          await m.addColumn(
+            savingsContributions,
+            savingsContributions.entryId,
+          );
+        }
+        await m.createTable(categoryRules);
+        await m.createTable(householdSplitBills);
+        await m.createTable(householdSplitShares);
+        await m.createTable(transactionTemplates);
       }
     },
     beforeOpen: (details) async {
@@ -566,6 +647,17 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> deleteSavingsGoal(int id) async {
     await transaction(() async {
+      final contributions = await (select(
+        savingsContributions,
+      )..where((c) => c.goalId.equals(id))).get();
+      for (final item in contributions) {
+        final entryId = item.entryId;
+        if (entryId != null) {
+          await (delete(
+            transactionEntries,
+          )..where((t) => t.id.equals(entryId))).go();
+        }
+      }
       await (delete(
         savingsContributions,
       )..where((c) => c.goalId.equals(id))).go();
@@ -587,8 +679,82 @@ class AppDatabase extends _$AppDatabase {
   Future<int> addContribution(SavingsContributionsCompanion entry) =>
       into(savingsContributions).insert(entry);
 
-  Future<void> deleteContribution(int id) =>
-      (delete(savingsContributions)..where((c) => c.id.equals(id))).go();
+  /// Adds a contribution. When [walletId] is set, the same amount is moved
+  /// from that wallet into a dedicated savings wallet as a transfer, so wallet
+  /// balances follow the saved money without counting it as an expense.
+  Future<void> contributeToSavings({
+    required int goalId,
+    required int amount,
+    required DateTime date,
+    String note = '',
+    int? walletId,
+  }) async {
+    await transaction(() async {
+      int? entryId;
+      if (walletId != null) {
+        final source = await (select(
+          wallets,
+        )..where((w) => w.id.equals(walletId))).getSingle();
+        final existing = await (select(wallets)
+              ..where(
+                (w) =>
+                    w.name.equals('Tabungan Target') &
+                    w.type.equalsValue(WalletType.savings) &
+                    w.currencyCode.equals(source.currencyCode),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+        final destinationId =
+            existing?.id ??
+            await into(wallets).insert(
+              WalletsCompanion.insert(
+                name: 'Tabungan Target',
+                type: WalletType.savings,
+                currencyCode: Value(source.currencyCode),
+                iconKey: const Value('savings'),
+              ),
+            );
+        entryId = await into(transactionEntries).insert(
+          TransactionEntriesCompanion.insert(
+            kind: TransactionKind.transfer,
+            amount: amount,
+            walletId: walletId,
+            toWalletId: Value(destinationId),
+            date: date,
+            note: const Value('Setoran target tabungan'),
+          ),
+        );
+      }
+      await into(savingsContributions).insert(
+        SavingsContributionsCompanion.insert(
+          goalId: goalId,
+          amount: amount,
+          date: date,
+          note: Value(note),
+          walletId: Value(walletId),
+          entryId: Value(entryId),
+        ),
+      );
+    });
+  }
+
+  Future<void> deleteContribution(int id) async {
+    await transaction(() async {
+      final row = await (select(
+        savingsContributions,
+      )..where((c) => c.id.equals(id))).getSingleOrNull();
+      if (row == null) return;
+      final entryId = row.entryId;
+      if (entryId != null) {
+        await (delete(
+          transactionEntries,
+        )..where((t) => t.id.equals(entryId))).go();
+      }
+      await (delete(
+        savingsContributions,
+      )..where((c) => c.id.equals(id))).go();
+    });
+  }
 
   Stream<List<RecurringTransaction>> watchRecurringTransactions({
     bool includeInactive = true,
@@ -746,6 +912,104 @@ class AppDatabase extends _$AppDatabase {
       (update(householdMembers)..where((m) => m.id.equals(id))).write(
         HouseholdMembersCompanion(archived: Value(archived)),
       );
+
+  Stream<List<CategoryRule>> watchCategoryRules({bool includeInactive = true}) {
+    final query = select(categoryRules)
+      ..where(
+        (r) => includeInactive ? const Constant(true) : r.active.equals(true),
+      )
+      ..orderBy([(r) => OrderingTerm.asc(r.id)]);
+    return query.watch();
+  }
+
+  Future<List<CategoryRule>> getCategoryRules({
+    bool includeInactive = false,
+  }) async {
+    final query = select(categoryRules)
+      ..where(
+        (r) => includeInactive ? const Constant(true) : r.active.equals(true),
+      )
+      ..orderBy([(r) => OrderingTerm.asc(r.id)]);
+    return query.get();
+  }
+
+  Future<int> createCategoryRule(CategoryRulesCompanion entry) =>
+      into(categoryRules).insert(entry);
+
+  Future<void> updateCategoryRule(CategoryRule rule) =>
+      update(categoryRules).replace(rule);
+
+  Future<void> setCategoryRuleActive(int id, bool active) =>
+      (update(categoryRules)..where((r) => r.id.equals(id))).write(
+        CategoryRulesCompanion(active: Value(active)),
+      );
+
+  Future<void> deleteCategoryRule(int id) =>
+      (delete(categoryRules)..where((r) => r.id.equals(id))).go();
+
+  Stream<List<HouseholdSplitBill>> watchSplitBills({
+    bool includeArchived = false,
+  }) {
+    final query = select(householdSplitBills)
+      ..where(
+        (b) =>
+            includeArchived ? const Constant(true) : b.archived.equals(false),
+      )
+      ..orderBy([
+        (b) => OrderingTerm.desc(b.date),
+        (b) => OrderingTerm.desc(b.id),
+      ]);
+    return query.watch();
+  }
+
+  Stream<List<HouseholdSplitShare>> watchSplitShares() {
+    final query = select(householdSplitShares)
+      ..orderBy([(s) => OrderingTerm.asc(s.id)]);
+    return query.watch();
+  }
+
+  Future<int> createSplitBill(
+    HouseholdSplitBillsCompanion bill,
+    List<HouseholdSplitSharesCompanion> shares,
+  ) async {
+    return transaction(() async {
+      final id = await into(householdSplitBills).insert(bill);
+      for (final share in shares) {
+        await into(householdSplitShares).insert(
+          share.copyWith(splitBillId: Value(id)),
+        );
+      }
+      return id;
+    });
+  }
+
+  Future<void> deleteSplitBill(int id) async {
+    await transaction(() async {
+      await (delete(
+        householdSplitShares,
+      )..where((s) => s.splitBillId.equals(id))).go();
+      await (delete(
+        householdSplitBills,
+      )..where((b) => b.id.equals(id))).go();
+    });
+  }
+
+  Future<void> setSplitShareSettled(int shareId, bool settled) =>
+      (update(householdSplitShares)..where((s) => s.id.equals(shareId))).write(
+        HouseholdSplitSharesCompanion(settled: Value(settled)),
+      );
+
+  Stream<List<TransactionTemplate>> watchTemplates() {
+    final query = select(transactionTemplates)
+      ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]);
+    return query.watch();
+  }
+
+  Future<int> createTemplate(TransactionTemplatesCompanion entry) =>
+      into(transactionTemplates).insert(entry);
+
+  Future<void> deleteTemplate(int id) =>
+      (delete(transactionTemplates)..where((t) => t.id.equals(id))).go();
 
   Future<int> countCategories() async {
     final count = categories.id.count();

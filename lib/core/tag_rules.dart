@@ -47,3 +47,27 @@ String resolveTags({
 }) {
   return mergeTags(tags, tagsFromRules(note, rules));
 }
+
+/// Category id chosen by the first active category rule whose pattern appears
+/// in [note] and whose category matches [kind]. Returns null when none match.
+int? categoryFromRules({
+  required String note,
+  required TransactionKind kind,
+  required Iterable<CategoryRule> rules,
+  required Iterable<Category> categories,
+}) {
+  final text = note.toLowerCase();
+  if (text.trim().isEmpty) return null;
+  final byId = {for (final category in categories) category.id: category};
+  for (final rule in rules) {
+    if (!rule.active) continue;
+    final pattern = rule.pattern.trim().toLowerCase();
+    if (pattern.isEmpty || !text.contains(pattern)) continue;
+    final category = byId[rule.categoryId];
+    if (category == null || category.archived || category.kind != kind) {
+      continue;
+    }
+    return category.id;
+  }
+  return null;
+}

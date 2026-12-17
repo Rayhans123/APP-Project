@@ -6,6 +6,7 @@ import '../../app/responsive.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/app_icons.dart';
+import '../../core/currencies.dart';
 import '../../core/db/database.dart';
 import '../../core/format.dart';
 import '../../core/planning.dart';
@@ -44,6 +45,9 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
       widget.budget?.startDate ??
       DateTime(DateTime.now().year, DateTime.now().month, 1);
   late DateTime? _endDate = widget.budget?.endDate;
+  late String _currencyCode =
+      widget.budget?.currencyCode ?? ref.read(primaryCurrencyProvider);
+  late bool _rollover = widget.budget?.rollover ?? false;
 
   String? _categoryError;
   String? _amountError;
@@ -110,6 +114,8 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
           widget.budget!.copyWith(
             categoryId: _categoryId,
             amount: amount,
+            currencyCode: _currencyCode,
+            rollover: _rollover,
             period: _period,
             startDate: _startDate,
             endDate: Value(_endDate),
@@ -121,6 +127,8 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
           BudgetsCompanion.insert(
             categoryId: _categoryId!,
             amount: amount,
+            currencyCode: Value(_currencyCode),
+            rollover: Value(_rollover),
             period: _period,
             startDate: _startDate,
             endDate: Value(_endDate),
@@ -210,9 +218,24 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
                 inputFormatters: const [RupiahInputFormatter()],
                 decoration: InputDecoration(
                   hintText: '0',
-                  prefixText: 'Rp ',
+                  prefixText: currencyInfo(_currencyCode).symbol,
                   errorText: _amountError,
                 ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              CurrencyDropdown(
+                value: _currencyCode,
+                onChanged: (code) => setState(() => _currencyCode = code),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Bawa sisa ke periode berikutnya'),
+                subtitle: const Text(
+                  'Sisa anggaran periode lalu menambah batas periode ini.',
+                ),
+                value: _rollover,
+                onChanged: (value) => setState(() => _rollover = value),
               ),
               const SizedBox(height: AppSpacing.lg),
               Text('Batasi ke tag (opsional)', style: text.labelLarge),
