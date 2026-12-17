@@ -50,7 +50,10 @@ dependencies:
   file_picker: ^13.6.3
   csv: ^8.1.0
   crypto: ^3.0.6
+  http: ^1.7.0
 
+  material_ui: any
+  cupertino_ui: any
 dev_dependencies:
   flutter_test:
     sdk: flutter

@@ -49,3 +49,11 @@ app.*.map.json
 
 #isi
 .Personal_Finance_App_Docs/
+
+# Kredensial lokal
+.env
+.env.*
+!.env.example
+
+#korewanandesuka
+.freebuff

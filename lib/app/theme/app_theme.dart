@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
 
@@ -27,10 +27,46 @@ abstract final class AppRadius {
   static const double iconContainer = 12;
 }
 
-abstract final class AppTheme {
-  static ThemeData dark() => _build(AppPalette.dark);
+/// Slide up slightly while fading in. Used for pushed pages.
+class FadeSlidePageTransitionsBuilder extends PageTransitionsBuilder {
+  const FadeSlidePageTransitionsBuilder();
 
-  static ThemeData light() => _build(AppPalette.light);
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (MediaQuery.maybeOf(context)?.disableAnimations ?? false) return child;
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    final slide = Tween<Offset>(
+      begin: const Offset(0, 0.06),
+      end: Offset.zero,
+    ).animate(curved);
+    final scale = Tween<double>(begin: 0.97, end: 1).animate(curved);
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: slide,
+        child: ScaleTransition(scale: scale, child: child),
+      ),
+    );
+  }
+}
+
+abstract final class AppTheme {
+  static final ThemeData _darkTheme = _build(AppPalette.dark);
+  static final ThemeData _lightTheme = _build(AppPalette.light);
+
+  static ThemeData dark() => _darkTheme;
+
+  static ThemeData light() => _lightTheme;
 
   static ThemeData _build(AppPalette palette) {
     final textTheme = _textTheme(palette);
@@ -255,6 +291,16 @@ abstract final class AppTheme {
               ? palette.primary
               : palette.border,
         ),
+      ),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeSlidePageTransitionsBuilder(),
+          TargetPlatform.iOS: FadeSlidePageTransitionsBuilder(),
+          TargetPlatform.linux: FadeSlidePageTransitionsBuilder(),
+          TargetPlatform.macOS: FadeSlidePageTransitionsBuilder(),
+          TargetPlatform.windows: FadeSlidePageTransitionsBuilder(),
+          TargetPlatform.fuchsia: FadeSlidePageTransitionsBuilder(),
+        },
       ),
     );
   }

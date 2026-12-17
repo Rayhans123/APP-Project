@@ -17,6 +17,7 @@ class Wallets extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text().withLength(min: 1, max: 60)();
   IntColumn get type => intEnum<WalletType>()();
+  TextColumn get iconKey => text().nullable()();
   IntColumn get initialBalance => integer().withDefault(const Constant(0))();
   IntColumn get colorValue => integer().nullable()();
   BoolColumn get archived => boolean().withDefault(const Constant(false))();
@@ -226,11 +227,38 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 7;
+
+  /// Indexes used by wallet balances and the transaction history filters.
+  Future<void> _createIndexes() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_transaction_entries_date '
+      'ON transaction_entries(date)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_transaction_entries_wallet '
+      'ON transaction_entries(wallet_id)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_transaction_entries_to_wallet '
+      'ON transaction_entries(to_wallet_id)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_transaction_entries_category '
+      'ON transaction_entries(category_id)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_transaction_entries_kind '
+      'ON transaction_entries(kind)',
+    );
+  }
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onCreate: (m) async => m.createAll(),
+    onCreate: (m) async {
+      await m.createAll();
+      await _createIndexes();
+    },
     onUpgrade: (m, from, to) async {
       if (from < 2) {
         await m.createTable(budgets);
@@ -250,6 +278,12 @@ class AppDatabase extends _$AppDatabase {
           await m.addColumn(budgets, budgets.tag);
         }
         await m.createTable(tagRules);
+      }
+      if (from < 6) {
+        await m.addColumn(wallets, wallets.iconKey);
+      }
+      if (from < 7) {
+        await _createIndexes();
       }
     },
     beforeOpen: (details) async {

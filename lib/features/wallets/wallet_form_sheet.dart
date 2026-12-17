@@ -1,5 +1,5 @@
 import 'package:drift/drift.dart' show Value;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/responsive.dart';
@@ -40,6 +40,8 @@ class _WalletFormSheetState extends ConsumerState<_WalletFormSheet> {
         : formatAmountInput(widget.wallet!.initialBalance),
   );
   late WalletType _type = widget.wallet?.type ?? WalletType.cash;
+  late String _iconKey =
+      widget.wallet?.iconKey ?? _defaultIconFor(widget.wallet?.type ?? WalletType.cash);
   late int _colorValue =
       widget.wallet?.colorValue ?? identityColors.first.toARGB32();
   String? _nameError;
@@ -47,6 +49,14 @@ class _WalletFormSheetState extends ConsumerState<_WalletFormSheet> {
   bool _saving = false;
 
   bool get _isEditing => widget.wallet != null;
+
+  static String _defaultIconFor(WalletType type) => switch (type) {
+    WalletType.cash => 'cash',
+    WalletType.bank => 'bank',
+    WalletType.ewallet => 'ewallet',
+    WalletType.savings => 'savings',
+    WalletType.other => 'wallet',
+  };
 
   @override
   void dispose() {
@@ -74,6 +84,7 @@ class _WalletFormSheetState extends ConsumerState<_WalletFormSheet> {
           widget.wallet!.copyWith(
             name: name,
             type: _type,
+            iconKey: Value(_iconKey),
             initialBalance: initialBalance,
             colorValue: Value(_colorValue),
           ),
@@ -83,6 +94,7 @@ class _WalletFormSheetState extends ConsumerState<_WalletFormSheet> {
           WalletsCompanion.insert(
             name: name,
             type: _type,
+            iconKey: Value(_iconKey),
             initialBalance: Value(initialBalance),
             colorValue: Value(_colorValue),
           ),
@@ -174,6 +186,50 @@ class _WalletFormSheetState extends ConsumerState<_WalletFormSheet> {
                   errorText: _balanceError,
                   helperText: 'Saldo awal berbeda dari transaksi pemasukan.',
                 ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Text('Ikon dompet', style: text.labelLarge),
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: walletIconOptions.map((key) {
+                  final selected = _iconKey == key;
+                  return Semantics(
+                    label: 'Pilih ikon',
+                    selected: selected,
+                    child: InkWell(
+                      onTap: () => setState(() => _iconKey = key),
+                      borderRadius: BorderRadius.circular(
+                        AppRadius.iconContainer,
+                      ),
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? Color(_colorValue).withValues(alpha: 0.18)
+                              : palette.surfaceElevated,
+                          borderRadius: BorderRadius.circular(
+                            AppRadius.iconContainer,
+                          ),
+                          border: Border.all(
+                            color: selected
+                                ? Color(_colorValue)
+                                : palette.border,
+                          ),
+                        ),
+                        child: Icon(
+                          resolveWalletIcon(key, _type.icon),
+                          size: 20,
+                          color: selected
+                              ? Color(_colorValue)
+                              : palette.textSecondary,
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
               ),
               const SizedBox(height: AppSpacing.lg),
               Text('Warna identitas', style: text.labelLarge),

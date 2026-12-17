@@ -223,6 +223,7 @@ void main() {
     await original.customStatement(
       'ALTER TABLE transaction_entries DROP COLUMN tags',
     );
+    await original.customStatement('ALTER TABLE wallets DROP COLUMN icon_key');
     await original.customStatement('PRAGMA user_version = 1');
     await original.close();
 
@@ -276,6 +277,6 @@ void main() {
     final version = await upgraded
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(version.data.values.first, 5);
+    expect(version.data.values.first, 7);
   });
 }

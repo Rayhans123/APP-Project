@@ -1,10 +1,14 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/app_lock.dart';
+import '../core/auth.dart';
+import '../core/motion.dart';
 import '../core/notification_checks.dart';
 import '../core/planning.dart';
 import '../core/providers.dart';
@@ -41,15 +45,8 @@ class KeuanganApp extends ConsumerWidget {
       darkTheme: AppTheme.dark(),
       themeMode: themeMode,
       routerConfig: router,
-      builder: (context, child) {
-        final locked = ref.watch(appLockedProvider);
-        return Stack(
-          children: [
-            child ?? const SizedBox.shrink(),
-            if (locked) const Positioned.fill(child: AppLockScreen()),
-          ],
-        );
-      },
+      builder: (context, child) =>
+          _AppGate(child: child ?? const SizedBox.shrink()),
       locale: const Locale('id', 'ID'),
       supportedLocales: const [Locale('id', 'ID'), Locale('en', 'US')],
       localizationsDelegates: const [
@@ -57,6 +54,35 @@ class KeuanganApp extends ConsumerWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
+    );
+  }
+}
+
+/// Applies app lock and the reduced motion preference without rebuilding the
+/// whole router when either setting changes.
+class _AppGate extends ConsumerWidget {
+  const _AppGate({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final locked = ref.watch(appLockedProvider);
+    final loggedIn = ref.watch(loggedInProvider);
+    final reduceMotion = ref.watch(reduceMotionProvider);
+    final content = Stack(
+      children: [
+        child,
+        if (loggedIn && locked) const Positioned.fill(child: AppLockScreen()),
+      ],
+    );
+    final media = MediaQuery.maybeOf(context);
+    if (media == null) return content;
+    return MediaQuery(
+      data: media.copyWith(
+        disableAnimations: media.disableAnimations || reduceMotion,
+      ),
+      child: content,
     );
   }
 }

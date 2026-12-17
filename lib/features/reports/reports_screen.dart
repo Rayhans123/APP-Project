@@ -1,5 +1,5 @@
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -10,6 +10,7 @@ import '../../core/providers.dart';
 import '../../core/reports.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/cash_flow_chart.dart';
+import '../../widgets/motion_widgets.dart';
 import 'report_export_actions.dart';
 
 class ReportsScreen extends ConsumerStatefulWidget {
@@ -368,8 +369,9 @@ class _NetCashCard extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(
-              formatSignedAmount(report.net.abs(), isIncome: positive),
+            child: RollingNumber(
+              value: report.net.abs(),
+              format: (value) => formatSignedAmount(value, isIncome: positive),
               style: text.titleLarge?.copyWith(
                 color: positive ? palette.income : palette.expense,
                 fontFeatures: const [FontFeature.tabularFigures()],
@@ -584,10 +586,16 @@ class _SummaryRow extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerRight,
-              child: AmountText(
-                amount: amount,
-                color: amountColor,
-                style: emphasize ? text.titleLarge : text.titleMedium,
+              child: RollingNumber(
+                value: amount,
+                format: formatRupiah,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: (emphasize ? text.titleLarge : text.titleMedium)
+                    ?.copyWith(
+                      color: amountColor,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
               ),
             ),
           ),
@@ -935,20 +943,22 @@ class _DistributionCard extends StatelessWidget {
               children: [
                 Semantics(
                   label: 'Grafik donat komposisi pengeluaran per kategori',
-                  child: PieChart(
-                    PieChartData(
-                      sectionsSpace: 3,
-                      centerSpaceRadius: 62,
-                      startDegreeOffset: -90,
-                      sections: [
-                        for (var i = 0; i < entries.length; i++)
-                          PieChartSectionData(
-                            value: entries[i].spend.amount.toDouble(),
-                            color: entries[i].color,
-                            radius: 18,
-                            showTitle: false,
-                          ),
-                      ],
+                  child: RepaintBoundary(
+                    child: PieChart(
+                      PieChartData(
+                        sectionsSpace: 3,
+                        centerSpaceRadius: 62,
+                        startDegreeOffset: -90,
+                        sections: [
+                          for (var i = 0; i < entries.length; i++)
+                            PieChartSectionData(
+                              value: entries[i].spend.amount.toDouble(),
+                              color: entries[i].color,
+                              radius: 18,
+                              showTitle: false,
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -12,6 +12,7 @@ import '../../core/providers.dart';
 import '../../core/reports.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/cash_flow_chart.dart';
+import '../../widgets/motion_widgets.dart';
 import '../planning/savings_goal_form_sheet.dart';
 import '../transactions/quick_add_sheet.dart';
 import '../transactions/transaction_detail_sheet.dart';
@@ -152,29 +153,32 @@ class DashboardScreen extends ConsumerWidget {
             final primaryColumn = Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _BalanceCard(
-                  total: total,
-                  walletCount: activeWallets.length,
-                  hidden: hidden,
-                  income: summary.income,
-                  expense: summary.expense,
-                  previousIncome: previous.income,
-                  previousExpense: previous.expense,
-                  onToggle: () =>
-                      ref.read(hideBalanceProvider.notifier).toggle(),
+                StaggeredItem(
+                  index: 1,
+                  child: _BalanceCard(
+                    total: total,
+                    walletCount: activeWallets.length,
+                    hidden: hidden,
+                    income: summary.income,
+                    expense: summary.expense,
+                    previousIncome: previous.income,
+                    previousExpense: previous.expense,
+                    onToggle: () =>
+                        ref.read(hideBalanceProvider.notifier).toggle(),
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                const _QuickActions(),
+                const StaggeredItem(index: 2, child: _QuickActions()),
                 const SizedBox(height: AppSpacing.xxl),
-                walletsSection,
+                StaggeredItem(index: 3, child: walletsSection),
               ],
             );
             final secondaryColumn = Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const _CashFlowCard(),
+                const StaggeredItem(index: 3, child: _CashFlowCard()),
                 const SizedBox(height: AppSpacing.xxl),
-                recentSection,
+                StaggeredItem(index: 4, child: recentSection),
               ],
             );
 
@@ -190,7 +194,7 @@ class DashboardScreen extends ConsumerWidget {
                     AppSpacing.xxxl,
                   ),
                   children: [
-                    header,
+                    StaggeredItem(index: 0, child: header),
                     const SizedBox(height: AppSpacing.xl),
                     if (wide)
                       Row(
@@ -300,13 +304,22 @@ class _BalanceCard extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(
-              hidden ? 'Rp ••••••' : formatRupiah(total),
-              style: text.displayLarge?.copyWith(
-                color: palette.textPrimary,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
+            child: hidden
+                ? Text(
+                    'Rp ••••••',
+                    style: text.displayLarge?.copyWith(
+                      color: palette.textPrimary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  )
+                : RollingNumber(
+                    value: total,
+                    format: formatRupiah,
+                    style: text.displayLarge?.copyWith(
+                      color: palette.textPrimary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
           ),
           const SizedBox(height: AppSpacing.sm),
           Row(
@@ -422,13 +435,22 @@ class _BalanceSplit extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(
-                    hidden ? 'Rp ••••••' : formatRupiah(amount),
-                    style: text.titleMedium?.copyWith(
-                      color: color,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
+                  child: hidden
+                      ? Text(
+                          'Rp ••••••',
+                          style: text.titleMedium?.copyWith(
+                            color: color,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        )
+                      : RollingNumber(
+                          value: amount,
+                          format: formatRupiah,
+                          style: text.titleMedium?.copyWith(
+                            color: color,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
                 ),
               ),
               if (delta != null) ...[
@@ -466,6 +488,7 @@ class _QuickActions extends StatelessWidget {
                 label: 'Pemasukan',
                 icon: Icons.south_west,
                 color: palette.income,
+                heroTag: 'quick-action-income',
                 onTap: () => context.push('/transaction/new?kind=income'),
               ),
             ),
@@ -475,6 +498,7 @@ class _QuickActions extends StatelessWidget {
                 label: 'Pengeluaran',
                 icon: Icons.north_east,
                 color: palette.expense,
+                heroTag: 'quick-action-expense',
                 onTap: () => context.push('/transaction/new?kind=expense'),
               ),
             ),
@@ -514,12 +538,14 @@ class _QuickAction extends StatelessWidget {
     required this.icon,
     required this.color,
     required this.onTap,
+    this.heroTag,
   });
 
   final String label;
   final IconData icon;
   final Color color;
   final VoidCallback onTap;
+  final String? heroTag;
 
   @override
   Widget build(BuildContext context) {
@@ -532,7 +558,13 @@ class _QuickAction extends StatelessWidget {
       ),
       child: Column(
         children: [
-          IdentityAvatar(icon: icon, color: color, size: 38),
+          if (heroTag != null)
+            Hero(
+              tag: heroTag!,
+              child: IdentityAvatar(icon: icon, color: color, size: 38),
+            )
+          else
+            IdentityAvatar(icon: icon, color: color, size: 38),
           const SizedBox(height: AppSpacing.sm),
           Text(
             label,
@@ -579,7 +611,10 @@ class _WalletMiniCard extends StatelessWidget {
             Row(
               children: [
                 IdentityAvatar(
-                  icon: balance.wallet.type.icon,
+                  icon: resolveWalletIcon(
+                    balance.wallet.iconKey,
+                    balance.wallet.type.icon,
+                  ),
                   color: color,
                   size: 32,
                 ),
@@ -595,17 +630,30 @@ class _WalletMiniCard extends StatelessWidget {
               ],
             ),
             const Spacer(),
-            Text(
-              hidden ? 'Rp ••••••' : formatRupiah(balance.balance),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: text.titleLarge?.copyWith(
-                color: balance.balance < 0
-                    ? palette.error
-                    : palette.textPrimary,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
+            hidden
+                ? Text(
+                    'Rp ••••••',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleLarge?.copyWith(
+                      color: balance.balance < 0
+                          ? palette.error
+                          : palette.textPrimary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  )
+                : RollingNumber(
+                    value: balance.balance,
+                    format: formatRupiah,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleLarge?.copyWith(
+                      color: balance.balance < 0
+                          ? palette.error
+                          : palette.textPrimary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
             const SizedBox(height: 2),
             AppPill(label: balance.wallet.type.label, color: color),
           ],

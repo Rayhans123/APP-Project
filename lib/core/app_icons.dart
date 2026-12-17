@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Icon keys are stored in the database as strings so every icon remains a
 /// constant [IconData] (required by Flutter's icon tree shaking).
@@ -37,6 +37,37 @@ const List<String> categoryIconOptions = [
   'investment',
   'other-income',
   'other-expense',
+];
+
+const Map<String, IconData> walletIcons = {
+  'wallet': Icons.account_balance_wallet_outlined,
+  'cash': Icons.payments_outlined,
+  'bank': Icons.account_balance_outlined,
+  'ewallet': Icons.phone_android_outlined,
+  'savings': Icons.savings_outlined,
+  'card': Icons.credit_card_outlined,
+  'investment': Icons.trending_up,
+  'money': Icons.attach_money,
+  'shop': Icons.storefront_outlined,
+  'business': Icons.business_outlined,
+};
+
+IconData resolveWalletIcon(String? key, IconData fallback) {
+  if (key == null) return fallback;
+  return walletIcons[key] ?? fallback;
+}
+
+const List<String> walletIconOptions = [
+  'wallet',
+  'cash',
+  'bank',
+  'ewallet',
+  'savings',
+  'card',
+  'investment',
+  'money',
+  'shop',
+  'business',
 ];
 
 /// A small, theme friendly set of identity colors for wallets and categories.

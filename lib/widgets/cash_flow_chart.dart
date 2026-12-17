@@ -1,5 +1,5 @@
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app/theme/app_colors.dart';
 import '../app/theme/app_theme.dart';
@@ -36,93 +36,95 @@ class CashFlowBarChart extends StatelessWidget {
     );
     final maxY = maxValue <= 0 ? 1.0 : maxValue * 1.25;
 
-    return SizedBox(
-      height: height,
-      child: Semantics(
-        label: 'Grafik batang pemasukan dan pengeluaran',
-        child: BarChart(
-          BarChartData(
-            maxY: maxY,
-            minY: 0,
-            alignment: BarChartAlignment.spaceAround,
-            barGroups: [
-              for (var index = 0; index < slices.length; index++)
-                BarChartGroupData(
-                  x: index,
-                  barsSpace: 4,
-                  barRods: [
-                    BarChartRodData(
-                      toY: slices[index].income.toDouble(),
-                      width: barWidth,
-                      color: palette.income,
-                      borderRadius: BorderRadius.circular(barWidth / 2),
-                    ),
-                    BarChartRodData(
-                      toY: slices[index].expense.toDouble(),
-                      width: barWidth,
-                      color: palette.expense,
-                      borderRadius: BorderRadius.circular(barWidth / 2),
-                    ),
-                  ],
+    return RepaintBoundary(
+      child: SizedBox(
+        height: height,
+        child: Semantics(
+          label: 'Grafik batang pemasukan dan pengeluaran',
+          child: BarChart(
+            BarChartData(
+              maxY: maxY,
+              minY: 0,
+              alignment: BarChartAlignment.spaceAround,
+              barGroups: [
+                for (var index = 0; index < slices.length; index++)
+                  BarChartGroupData(
+                    x: index,
+                    barsSpace: 4,
+                    barRods: [
+                      BarChartRodData(
+                        toY: slices[index].income.toDouble(),
+                        width: barWidth,
+                        color: palette.income,
+                        borderRadius: BorderRadius.circular(barWidth / 2),
+                      ),
+                      BarChartRodData(
+                        toY: slices[index].expense.toDouble(),
+                        width: barWidth,
+                        color: palette.expense,
+                        borderRadius: BorderRadius.circular(barWidth / 2),
+                      ),
+                    ],
+                  ),
+              ],
+              titlesData: FlTitlesData(
+                leftTitles: const AxisTitles(
+                  sideTitles: SideTitles(showTitles: false),
                 ),
-            ],
-            titlesData: FlTitlesData(
-              leftTitles: const AxisTitles(
-                sideTitles: SideTitles(showTitles: false),
-              ),
-              topTitles: const AxisTitles(
-                sideTitles: SideTitles(showTitles: false),
-              ),
-              rightTitles: const AxisTitles(
-                sideTitles: SideTitles(showTitles: false),
-              ),
-              bottomTitles: AxisTitles(
-                sideTitles: SideTitles(
-                  showTitles: true,
-                  reservedSize: 26,
-                  interval: 1,
-                  getTitlesWidget: (value, meta) {
-                    final index = value.toInt();
-                    if (index < 0 || index >= slices.length) {
-                      return const SizedBox.shrink();
-                    }
-                    return Padding(
-                      padding: const EdgeInsets.only(top: AppSpacing.sm),
-                      child: Text(
-                        slices[index].label,
-                        style: text.bodySmall?.copyWith(
-                          color: palette.textSecondary,
+                topTitles: const AxisTitles(
+                  sideTitles: SideTitles(showTitles: false),
+                ),
+                rightTitles: const AxisTitles(
+                  sideTitles: SideTitles(showTitles: false),
+                ),
+                bottomTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    reservedSize: 26,
+                    interval: 1,
+                    getTitlesWidget: (value, meta) {
+                      final index = value.toInt();
+                      if (index < 0 || index >= slices.length) {
+                        return const SizedBox.shrink();
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.sm),
+                        child: Text(
+                          slices[index].label,
+                          style: text.bodySmall?.copyWith(
+                            color: palette.textSecondary,
+                          ),
                         ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              gridData: FlGridData(
+                show: showGrid,
+                drawVerticalLine: false,
+                horizontalInterval: maxY / 3,
+                getDrawingHorizontalLine: (_) =>
+                    FlLine(color: palette.divider, strokeWidth: 1),
+              ),
+              borderData: FlBorderData(show: false),
+              barTouchData: BarTouchData(
+                touchTooltipData: BarTouchTooltipData(
+                  getTooltipColor: (_) => palette.surfaceElevated,
+                  getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                    final slice = slices[group.x];
+                    final isIncome = rodIndex == 0;
+                    return BarTooltipItem(
+                      '${slice.label}\n'
+                      '${isIncome ? 'Pemasukan' : 'Pengeluaran'}: '
+                      '${formatRupiah(isIncome ? slice.income : slice.expense)}',
+                      text.bodySmall!.copyWith(
+                        color: isIncome ? palette.income : palette.expense,
+                        fontWeight: FontWeight.w600,
                       ),
                     );
                   },
                 ),
-              ),
-            ),
-            gridData: FlGridData(
-              show: showGrid,
-              drawVerticalLine: false,
-              horizontalInterval: maxY / 3,
-              getDrawingHorizontalLine: (_) =>
-                  FlLine(color: palette.divider, strokeWidth: 1),
-            ),
-            borderData: FlBorderData(show: false),
-            barTouchData: BarTouchData(
-              touchTooltipData: BarTouchTooltipData(
-                getTooltipColor: (_) => palette.surfaceElevated,
-                getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                  final slice = slices[group.x];
-                  final isIncome = rodIndex == 0;
-                  return BarTooltipItem(
-                    '${slice.label}\n'
-                    '${isIncome ? 'Pemasukan' : 'Pengeluaran'}: '
-                    '${formatRupiah(isIncome ? slice.income : slice.expense)}',
-                    text.bodySmall!.copyWith(
-                      color: isIncome ? palette.income : palette.expense,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  );
-                },
               ),
             ),
           ),

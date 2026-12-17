@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -10,6 +10,7 @@ import '../../core/db/database.dart';
 import '../../core/format.dart';
 import '../../core/providers.dart';
 import '../../widgets/app_widgets.dart';
+import '../../widgets/motion_widgets.dart';
 import 'wallet_form_sheet.dart';
 
 class WalletsScreen extends ConsumerStatefulWidget {
@@ -318,12 +319,20 @@ class _PortfolioCard extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(
-              hidden ? 'Rp ••••••' : formatRupiah(total),
-              style: text.displayLarge?.copyWith(
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
+            child: hidden
+                ? Text(
+                    'Rp ••••••',
+                    style: text.displayLarge?.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  )
+                : RollingNumber(
+                    value: total,
+                    format: formatRupiah,
+                    style: text.displayLarge?.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
           ),
           const SizedBox(height: AppSpacing.sm),
           Row(
@@ -447,7 +456,11 @@ class _WalletCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                IdentityAvatar(icon: wallet.type.icon, color: color, size: 44),
+                IdentityAvatar(
+                  icon: resolveWalletIcon(wallet.iconKey, wallet.type.icon),
+                  color: color,
+                  size: 44,
+                ),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
@@ -530,15 +543,32 @@ class _WalletCard extends StatelessWidget {
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
-                        child: Text(
-                          hidden ? 'Rp ••••••' : formatRupiah(balance.balance),
-                          style: text.titleLarge?.copyWith(
-                            color: balance.balance < 0
-                                ? palette.error
-                                : palette.textPrimary,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
+                        child: hidden
+                            ? Text(
+                                'Rp ••••••',
+                                style: text.titleLarge?.copyWith(
+                                  color: balance.balance < 0
+                                      ? palette.error
+                                      : palette.textPrimary,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              )
+                            : RollingNumber(
+                                value: balance.balance,
+                                format: formatRupiah,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.titleLarge?.copyWith(
+                                  color: balance.balance < 0
+                                      ? palette.error
+                                      : palette.textPrimary,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
                       ),
                     ],
                   ),

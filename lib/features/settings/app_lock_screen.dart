@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -29,13 +29,28 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
     final pin = _controller.text.trim();
     if (pin.isEmpty) return;
     setState(() => _checking = true);
+    final lock = ref.read(appLockProvider);
+    final wait = lock.retryAfter;
+    if (wait > Duration.zero) {
+      setState(() {
+        _checking = false;
+        _error = AppLock.tooManyAttemptsMessage(wait);
+      });
+      return;
+    }
     // Give the keyboard a frame to hide before the gate opens.
     await Future<void>.delayed(const Duration(milliseconds: 60));
-    final ok = ref.read(appLockProvider).verify(pin);
     if (!mounted) return;
+    final ok = lock.verify(pin);
+    if (!mounted) return;
+    final after = lock.retryAfter;
     setState(() {
       _checking = false;
-      _error = ok ? null : 'PIN salah. Coba lagi.';
+      _error = ok
+          ? null
+          : after > Duration.zero
+          ? AppLock.tooManyAttemptsMessage(after)
+          : 'PIN salah. Coba lagi.';
       if (ok) _controller.clear();
     });
     if (ok) ref.read(appLockedProvider.notifier).unlock();

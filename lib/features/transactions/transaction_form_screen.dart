@@ -1,5 +1,5 @@
 import 'package:drift/drift.dart' show Value;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -178,7 +178,31 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
         : 'Tambah Pengeluaran';
 
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!_isEditing) ...[
+              Hero(
+                tag: _kind == TransactionKind.income
+                    ? 'quick-action-income'
+                    : 'quick-action-expense',
+                child: IdentityAvatar(
+                  icon: _kind == TransactionKind.income
+                      ? Icons.south_west
+                      : Icons.north_east,
+                  color: _kind == TransactionKind.income
+                      ? palette.income
+                      : palette.expense,
+                  size: 28,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+            ],
+            Flexible(child: Text(title, overflow: TextOverflow.ellipsis)),
+          ],
+        ),
+      ),
       body: _loading
           ? const AppLoading()
           : _notFound
@@ -511,7 +535,7 @@ class _WalletPicker extends ConsumerWidget {
                     child: Row(
                       children: [
                         Icon(
-                          wallet.type.icon,
+                          resolveWalletIcon(wallet.iconKey, wallet.type.icon),
                           size: 18,
                           color: palette.textSecondary,
                         ),

@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,6 +11,7 @@ import '../../core/db/database.dart';
 import '../../core/format.dart';
 import '../../core/providers.dart';
 import '../../widgets/app_widgets.dart';
+import '../../widgets/motion_widgets.dart';
 import 'transaction_detail_sheet.dart';
 
 enum _PeriodPreset { all, thisMonth, last7Days, custom }
@@ -28,13 +31,20 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   late final _searchController = TextEditingController(
     text: widget.initialTag ?? '',
   );
+  Timer? _searchDebounce;
+  late String _search = widget.initialTag ?? '';
 
   @override
   void didUpdateWidget(TransactionsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     final tag = widget.initialTag;
     if (tag != null && tag != oldWidget.initialTag) {
-      _searchController.text = tag;
+      _searchDebounce?.cancel();
+      _searchController.value = TextEditingValue(
+        text: tag,
+        selection: TextSelection.collapsed(offset: tag.length),
+      );
+      _search = tag;
     }
   }
 
@@ -46,8 +56,22 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
+  }
+
+  /// Waits for typing to pause before querying the database again.
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    if (value.trim().isEmpty) {
+      if (_search.isNotEmpty) setState(() => _search = value);
+      return;
+    }
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (!mounted) return;
+      setState(() => _search = value);
+    });
   }
 
   int get _activeFilterCount {
@@ -70,7 +94,14 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   /// Filters the list by a tag. The search field searches tags, so setting the
   /// text is enough.
   void _filterByTag(String tag) {
-    setState(() => _searchController.text = tag);
+    _searchDebounce?.cancel();
+    setState(() {
+      _searchController.value = TextEditingValue(
+        text: tag,
+        selection: TextSelection.collapsed(offset: tag.length),
+      );
+      _search = tag;
+    });
   }
 
   Future<void> _openFilterSheet() async {
@@ -108,9 +139,11 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       categoryId: _categoryId,
       from: _from,
       to: _to,
-      search: _searchController.text,
+      search: _search,
     );
-    final transactions = ref.watch(filteredTransactionsProvider(filter));
+    final transactions = filter.isEmpty
+        ? ref.watch(transactionsProvider)
+        : ref.watch(filteredTransactionsProvider(filter));
 
     return Scaffold(
       appBar: AppBar(
@@ -145,7 +178,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 Expanded(
                   child: AppSearchField(
                     controller: _searchController,
-                    onChanged: (_) => setState(() {}),
+                    onChanged: _onSearchChanged,
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -252,18 +285,60 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                     ],
                   );
                 }
-                return ListView(
+                final groups = _groupByDay(items);
+                return ListView.builder(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.page,
                     AppSpacing.md,
                     AppSpacing.page,
                     96,
                   ),
-                  children: [
-                    _ListSummaryCard(items: items),
-                    const SizedBox(height: AppSpacing.sm),
-                    ..._buildGroupedList(items),
-                  ],
+                  itemCount: 1 + groups.length,
+                  itemBuilder: (context, index) {
+                    if (index == 0) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                        child: _ListSummaryCard(items: items),
+                      );
+                    }
+                    final group = groups[index - 1];
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _DayHeader(day: group.day, net: group.net),
+                          AppCard(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                              vertical: AppSpacing.xs,
+                            ),
+                            child: Column(
+                              children: [
+                                for (
+                                  var i = 0;
+                                  i < group.items.length;
+                                  i++
+                                ) ...[
+                                  if (i > 0) const Divider(height: 1),
+                                  TransactionTile(
+                                    details: group.items[i],
+                                    onTagTap: _filterByTag,
+                                    onTap: () => showTransactionActionsSheet(
+                                      context,
+                                      ref,
+                                      group.items[i],
+                                      onTagTap: _filterByTag,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 );
               },
             ),
@@ -273,60 +348,34 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     );
   }
 
-  List<Widget> _buildGroupedList(List<TransactionDetails> items) {
-    final children = <Widget>[];
+  /// Items are newest first, so group them per day to build one card each.
+  List<({DateTime day, List<TransactionDetails> items, int net})> _groupByDay(
+    List<TransactionDetails> items,
+  ) {
     DateTime? currentDay;
-
-    // Items are newest first, so group them per day to build one card each.
-    final grouped = <({DateTime day, List<TransactionDetails> items})>[];
+    final grouped =
+        <({DateTime day, List<TransactionDetails> items, int net})>[];
     for (final item in items) {
       final date = item.entry.date;
       final day = DateTime(date.year, date.month, date.day);
       if (currentDay == null || day != currentDay) {
         currentDay = day;
-        grouped.add((day: day, items: <TransactionDetails>[]));
+        grouped.add((day: day, items: <TransactionDetails>[], net: 0));
       }
-      grouped.last.items.add(item);
-    }
-
-    for (final group in grouped) {
-      var dayNet = 0;
-      for (final item in group.items) {
-        if (item.entry.kind == TransactionKind.income) {
-          dayNet += item.entry.amount;
-        } else if (item.entry.kind == TransactionKind.expense) {
-          dayNet -= item.entry.amount;
-        }
-      }
-      children.add(_DayHeader(day: group.day, net: dayNet));
-      children.add(
-        AppCard(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.xs,
-          ),
-          child: Column(
-            children: [
-              for (var i = 0; i < group.items.length; i++) ...[
-                if (i > 0) const Divider(height: 1),
-                TransactionTile(
-                  details: group.items[i],
-                  onTagTap: _filterByTag,
-                  onTap: () => showTransactionActionsSheet(
-                    context,
-                    ref,
-                    group.items[i],
-                    onTagTap: _filterByTag,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
+      final last = grouped.last;
+      final delta = item.entry.kind == TransactionKind.income
+          ? item.entry.amount
+          : item.entry.kind == TransactionKind.expense
+          ? -item.entry.amount
+          : 0;
+      last.items.add(item);
+      grouped[grouped.length - 1] = (
+        day: last.day,
+        items: last.items,
+        net: last.net + delta,
       );
-      children.add(const SizedBox(height: AppSpacing.sm));
     }
-    return children;
+    return grouped;
   }
 }
 
@@ -427,10 +476,15 @@ class _ListSummaryCard extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: AmountText(
-              amount: amount,
-              color: color,
-              style: text.titleLarge,
+            child: RollingNumber(
+              value: amount,
+              format: formatRupiah,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: text.titleLarge?.copyWith(
+                color: color,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ],

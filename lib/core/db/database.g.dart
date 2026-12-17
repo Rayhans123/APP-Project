@@ -43,6 +43,17 @@ class $WalletsTable extends Wallets with TableInfo<$WalletsTable, Wallet> {
         type: DriftSqlType.int,
         requiredDuringInsert: true,
       ).withConverter<WalletType>($WalletsTable.$convertertype);
+  static const VerificationMeta _iconKeyMeta = const VerificationMeta(
+    'iconKey',
+  );
+  @override
+  late final GeneratedColumn<String> iconKey = GeneratedColumn<String>(
+    'icon_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _initialBalanceMeta = const VerificationMeta(
     'initialBalance',
   );
@@ -98,6 +109,7 @@ class $WalletsTable extends Wallets with TableInfo<$WalletsTable, Wallet> {
     id,
     name,
     type,
+    iconKey,
     initialBalance,
     colorValue,
     archived,
@@ -125,6 +137,12 @@ class $WalletsTable extends Wallets with TableInfo<$WalletsTable, Wallet> {
       );
     } else if (isInserting) {
       context.missing(_nameMeta);
+    }
+    if (data.containsKey('icon_key')) {
+      context.handle(
+        _iconKeyMeta,
+        iconKey.isAcceptableOrUnknown(data['icon_key']!, _iconKeyMeta),
+      );
     }
     if (data.containsKey('initial_balance')) {
       context.handle(
@@ -176,6 +194,10 @@ class $WalletsTable extends Wallets with TableInfo<$WalletsTable, Wallet> {
           data['${effectivePrefix}type'],
         )!,
       ),
+      iconKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}icon_key'],
+      ),
       initialBalance: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}initial_balance'],
@@ -208,6 +230,7 @@ class Wallet extends DataClass implements Insertable<Wallet> {
   final int id;
   final String name;
   final WalletType type;
+  final String? iconKey;
   final int initialBalance;
   final int? colorValue;
   final bool archived;
@@ -216,6 +239,7 @@ class Wallet extends DataClass implements Insertable<Wallet> {
     required this.id,
     required this.name,
     required this.type,
+    this.iconKey,
     required this.initialBalance,
     this.colorValue,
     required this.archived,
@@ -228,6 +252,9 @@ class Wallet extends DataClass implements Insertable<Wallet> {
     map['name'] = Variable<String>(name);
     {
       map['type'] = Variable<int>($WalletsTable.$convertertype.toSql(type));
+    }
+    if (!nullToAbsent || iconKey != null) {
+      map['icon_key'] = Variable<String>(iconKey);
     }
     map['initial_balance'] = Variable<int>(initialBalance);
     if (!nullToAbsent || colorValue != null) {
@@ -243,6 +270,9 @@ class Wallet extends DataClass implements Insertable<Wallet> {
       id: Value(id),
       name: Value(name),
       type: Value(type),
+      iconKey: iconKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(iconKey),
       initialBalance: Value(initialBalance),
       colorValue: colorValue == null && nullToAbsent
           ? const Value.absent()
@@ -263,6 +293,7 @@ class Wallet extends DataClass implements Insertable<Wallet> {
       type: $WalletsTable.$convertertype.fromJson(
         serializer.fromJson<int>(json['type']),
       ),
+      iconKey: serializer.fromJson<String?>(json['iconKey']),
       initialBalance: serializer.fromJson<int>(json['initialBalance']),
       colorValue: serializer.fromJson<int?>(json['colorValue']),
       archived: serializer.fromJson<bool>(json['archived']),
@@ -276,6 +307,7 @@ class Wallet extends DataClass implements Insertable<Wallet> {
       'id': serializer.toJson<int>(id),
       'name': serializer.toJson<String>(name),
       'type': serializer.toJson<int>($WalletsTable.$convertertype.toJson(type)),
+      'iconKey': serializer.toJson<String?>(iconKey),
       'initialBalance': serializer.toJson<int>(initialBalance),
       'colorValue': serializer.toJson<int?>(colorValue),
       'archived': serializer.toJson<bool>(archived),
@@ -287,6 +319,7 @@ class Wallet extends DataClass implements Insertable<Wallet> {
     int? id,
     String? name,
     WalletType? type,
+    Value<String?> iconKey = const Value.absent(),
     int? initialBalance,
     Value<int?> colorValue = const Value.absent(),
     bool? archived,
@@ -295,6 +328,7 @@ class Wallet extends DataClass implements Insertable<Wallet> {
     id: id ?? this.id,
     name: name ?? this.name,
     type: type ?? this.type,
+    iconKey: iconKey.present ? iconKey.value : this.iconKey,
     initialBalance: initialBalance ?? this.initialBalance,
     colorValue: colorValue.present ? colorValue.value : this.colorValue,
     archived: archived ?? this.archived,
@@ -305,6 +339,7 @@ class Wallet extends DataClass implements Insertable<Wallet> {
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
       type: data.type.present ? data.type.value : this.type,
+      iconKey: data.iconKey.present ? data.iconKey.value : this.iconKey,
       initialBalance: data.initialBalance.present
           ? data.initialBalance.value
           : this.initialBalance,
@@ -322,6 +357,7 @@ class Wallet extends DataClass implements Insertable<Wallet> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('type: $type, ')
+          ..write('iconKey: $iconKey, ')
           ..write('initialBalance: $initialBalance, ')
           ..write('colorValue: $colorValue, ')
           ..write('archived: $archived, ')
@@ -335,6 +371,7 @@ class Wallet extends DataClass implements Insertable<Wallet> {
     id,
     name,
     type,
+    iconKey,
     initialBalance,
     colorValue,
     archived,
@@ -347,6 +384,7 @@ class Wallet extends DataClass implements Insertable<Wallet> {
           other.id == this.id &&
           other.name == this.name &&
           other.type == this.type &&
+          other.iconKey == this.iconKey &&
           other.initialBalance == this.initialBalance &&
           other.colorValue == this.colorValue &&
           other.archived == this.archived &&
@@ -357,6 +395,7 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
   final Value<int> id;
   final Value<String> name;
   final Value<WalletType> type;
+  final Value<String?> iconKey;
   final Value<int> initialBalance;
   final Value<int?> colorValue;
   final Value<bool> archived;
@@ -365,6 +404,7 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.type = const Value.absent(),
+    this.iconKey = const Value.absent(),
     this.initialBalance = const Value.absent(),
     this.colorValue = const Value.absent(),
     this.archived = const Value.absent(),
@@ -374,6 +414,7 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
     this.id = const Value.absent(),
     required String name,
     required WalletType type,
+    this.iconKey = const Value.absent(),
     this.initialBalance = const Value.absent(),
     this.colorValue = const Value.absent(),
     this.archived = const Value.absent(),
@@ -384,6 +425,7 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
     Expression<int>? id,
     Expression<String>? name,
     Expression<int>? type,
+    Expression<String>? iconKey,
     Expression<int>? initialBalance,
     Expression<int>? colorValue,
     Expression<bool>? archived,
@@ -393,6 +435,7 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
       if (id != null) 'id': id,
       if (name != null) 'name': name,
       if (type != null) 'type': type,
+      if (iconKey != null) 'icon_key': iconKey,
       if (initialBalance != null) 'initial_balance': initialBalance,
       if (colorValue != null) 'color_value': colorValue,
       if (archived != null) 'archived': archived,
@@ -404,6 +447,7 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
     Value<int>? id,
     Value<String>? name,
     Value<WalletType>? type,
+    Value<String?>? iconKey,
     Value<int>? initialBalance,
     Value<int?>? colorValue,
     Value<bool>? archived,
@@ -413,6 +457,7 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
       id: id ?? this.id,
       name: name ?? this.name,
       type: type ?? this.type,
+      iconKey: iconKey ?? this.iconKey,
       initialBalance: initialBalance ?? this.initialBalance,
       colorValue: colorValue ?? this.colorValue,
       archived: archived ?? this.archived,
@@ -433,6 +478,9 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
       map['type'] = Variable<int>(
         $WalletsTable.$convertertype.toSql(type.value),
       );
+    }
+    if (iconKey.present) {
+      map['icon_key'] = Variable<String>(iconKey.value);
     }
     if (initialBalance.present) {
       map['initial_balance'] = Variable<int>(initialBalance.value);
@@ -455,6 +503,7 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('type: $type, ')
+          ..write('iconKey: $iconKey, ')
           ..write('initialBalance: $initialBalance, ')
           ..write('colorValue: $colorValue, ')
           ..write('archived: $archived, ')
@@ -4044,6 +4093,7 @@ typedef $$WalletsTableCreateCompanionBuilder = WalletsCompanion Function({
   Value<int> id,
   required String name,
   required WalletType type,
+  Value<String?> iconKey,
   Value<int> initialBalance,
   Value<int?> colorValue,
   Value<bool> archived,
@@ -4053,6 +4103,7 @@ typedef $$WalletsTableUpdateCompanionBuilder = WalletsCompanion Function({
   Value<int> id,
   Value<String> name,
   Value<WalletType> type,
+  Value<String?> iconKey,
   Value<int> initialBalance,
   Value<int?> colorValue,
   Value<bool> archived,
@@ -4113,6 +4164,11 @@ class $$WalletsTableFilterComposer
         column: $table.type,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  ColumnFilters<String> get iconKey => $composableBuilder(
+    column: $table.iconKey,
+    builder: (column) => ColumnFilters(column),
+  );
 
   ColumnFilters<int> get initialBalance => $composableBuilder(
     column: $table.initialBalance,
@@ -4185,6 +4241,11 @@ class $$WalletsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get iconKey => $composableBuilder(
+    column: $table.iconKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get initialBalance => $composableBuilder(
     column: $table.initialBalance,
     builder: (column) => ColumnOrderings(column),
@@ -4223,6 +4284,9 @@ class $$WalletsTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<WalletType, int> get type =>
       $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<String> get iconKey =>
+      $composableBuilder(column: $table.iconKey, builder: (column) => column);
 
   GeneratedColumn<int> get initialBalance => $composableBuilder(
     column: $table.initialBalance,
@@ -4298,6 +4362,7 @@ class $$WalletsTableTableManager
                 Value<int> id = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<WalletType> type = const Value.absent(),
+                Value<String?> iconKey = const Value.absent(),
                 Value<int> initialBalance = const Value.absent(),
                 Value<int?> colorValue = const Value.absent(),
                 Value<bool> archived = const Value.absent(),
@@ -4306,6 +4371,7 @@ class $$WalletsTableTableManager
                 id: id,
                 name: name,
                 type: type,
+                iconKey: iconKey,
                 initialBalance: initialBalance,
                 colorValue: colorValue,
                 archived: archived,
@@ -4316,6 +4382,7 @@ class $$WalletsTableTableManager
                 Value<int> id = const Value.absent(),
                 required String name,
                 required WalletType type,
+                Value<String?> iconKey = const Value.absent(),
                 Value<int> initialBalance = const Value.absent(),
                 Value<int?> colorValue = const Value.absent(),
                 Value<bool> archived = const Value.absent(),
@@ -4324,6 +4391,7 @@ class $$WalletsTableTableManager
                 id: id,
                 name: name,
                 type: type,
+                iconKey: iconKey,
                 initialBalance: initialBalance,
                 colorValue: colorValue,
                 archived: archived,

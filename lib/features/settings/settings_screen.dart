@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,9 +7,11 @@ import '../../app/responsive.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/app_lock.dart';
+import '../../core/auth.dart';
 import '../../core/backup.dart';
 import '../../core/csv_import.dart';
 import '../../core/db/database.dart';
+import '../../core/motion.dart';
 import '../../core/providers.dart';
 import '../../widgets/app_widgets.dart';
 
@@ -30,6 +32,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final wallets = ref.watch(activeWalletsProvider).value?.length ?? 0;
     final categories = ref.watch(activeCategoryProvider).length;
     final lockEnabled = ref.watch(appLockProvider).isEnabled;
+    final auth = ref.watch(authServiceProvider);
+    final loginEnabled = auth.isEnabled;
+    final reduceMotion = ref.watch(reduceMotionProvider);
 
     final themeLabel = switch (themeMode) {
       ThemeMode.light => 'Terang',
@@ -85,6 +90,54 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           const SizedBox(height: AppSpacing.xxl),
           _SettingsGroup(
+            title: 'Akun & Login',
+            children: [
+              if (auth.usesSupabase)
+                _SettingsTile(
+                  icon: Icons.mark_email_read_outlined,
+                  color: palette.primary,
+                  title: 'Login Email (Supabase)',
+                  subtitle:
+                      'Aktif. Email dan kata sandi diperiksa oleh Supabase.',
+                  trailing: AppPill(
+                    label: 'Supabase',
+                    color: palette.income,
+                    icon: Icons.cloud_done_outlined,
+                  ),
+                )
+              else
+                _SettingsTile(
+                  icon: Icons.person_outline,
+                  color: palette.primary,
+                  title: 'Login Aplikasi',
+                  subtitle: loginEnabled
+                      ? 'Aktif. Aplikasi minta email dan kata sandi saat dibuka.'
+                      : 'Minta email dan kata sandi saat aplikasi dibuka',
+                  trailing: Switch(
+                    value: loginEnabled,
+                    onChanged: (value) => value
+                        ? _enableLogin(context, ref)
+                        : _disableLogin(context, ref),
+                  ),
+                  onTap: () => loginEnabled
+                      ? _disableLogin(context, ref)
+                      : _enableLogin(context, ref),
+                ),
+              if (loginEnabled)
+                _SettingsTile(
+                  icon: Icons.logout,
+                  color: palette.expense,
+                  title: 'Keluar',
+                  subtitle: auth.email.isEmpty
+                      ? 'Keluar dari akun'
+                      : 'Masuk sebagai ${auth.email}',
+                  trailing: const Icon(Icons.chevron_right, size: 18),
+                  onTap: () => _logout(context, ref),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xxl),
+          _SettingsGroup(
             title: 'Tampilan & Preferensi',
             children: [
               _SettingsTile(
@@ -98,6 +151,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   chevron: true,
                 ),
                 onTap: () => _pickTheme(context, ref, themeMode),
+              ),
+              _SettingsTile(
+                icon: Icons.motion_photos_off_outlined,
+                color: palette.textSecondary,
+                title: 'Kurangi Gerakan',
+                subtitle: 'Matikan animasi agar tampilan lebih tenang',
+                trailing: Switch(
+                  value: reduceMotion,
+                  onChanged: (value) =>
+                      ref.read(reduceMotionProvider.notifier).setEnabled(value),
+                ),
+                onTap: () => ref.read(reduceMotionProvider.notifier).toggle(),
               ),
               _SettingsTile(
                 icon: Icons.lock_outline,
@@ -277,6 +342,54 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  Future<void> _enableLogin(BuildContext context, WidgetRef ref) async {
+    final credentials = await showDialog<(String, String)>(
+      context: context,
+      builder: (_) => const _AccountDialog(title: 'Buat Akun Login'),
+    );
+    if (credentials == null || !context.mounted) return;
+    await ref
+        .read(authServiceProvider)
+        .setCredentials(email: credentials.$1, password: credentials.$2);
+    if (!context.mounted) return;
+    setState(() {});
+    showAppSnackBar(
+      context,
+      'Login aktif. Simpan email dan kata sandi dengan baik.',
+    );
+  }
+
+  Future<void> _disableLogin(BuildContext context, WidgetRef ref) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Matikan login?'),
+        content: const Text(
+          'Aplikasi akan terbuka tanpa email dan kata sandi.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Matikan'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    await ref.read(authServiceProvider).disable();
+    if (!context.mounted) return;
+    setState(() {});
+    showAppSnackBar(context, 'Login aplikasi dimatikan.');
+  }
+
+  Future<void> _logout(BuildContext context, WidgetRef ref) async {
+    ref.read(loggedInProvider.notifier).logout();
+  }
+
   Future<void> _enableLock(BuildContext context, WidgetRef ref) async {
     final first = await showDialog<String>(
       context: context,
@@ -305,8 +418,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       builder: (_) => const _PinDialog(title: 'Masukkan PIN'),
     );
     if (pin == null || !context.mounted) return;
+    final wait = lock.retryAfter;
+    if (wait > Duration.zero) {
+      showAppSnackBar(
+        context,
+        AppLock.tooManyAttemptsMessage(wait),
+        error: true,
+      );
+      return;
+    }
     if (!lock.verify(pin)) {
-      showAppSnackBar(context, 'PIN salah.', error: true);
+      final after = lock.retryAfter;
+      showAppSnackBar(
+        context,
+        after > Duration.zero
+            ? AppLock.tooManyAttemptsMessage(after)
+            : 'PIN salah.',
+        error: true,
+      );
       return;
     }
     await lock.disable();
@@ -555,6 +684,83 @@ class _ValueTrailing extends StatelessWidget {
           const SizedBox(width: AppSpacing.xs),
           Icon(Icons.chevron_right, size: 18, color: palette.textDisabled),
         ],
+      ],
+    );
+  }
+}
+
+class _AccountDialog extends StatefulWidget {
+  const _AccountDialog({required this.title});
+
+  final String title;
+
+  @override
+  State<_AccountDialog> createState() => _AccountDialogState();
+}
+
+class _AccountDialogState extends State<_AccountDialog> {
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    if (!AuthService.isValidEmail(email)) {
+      setState(() => _error = 'Masukkan alamat email yang valid.');
+      return;
+    }
+    if (password.length < AuthService.minPasswordLength) {
+      setState(
+        () => _error =
+            'Kata sandi minimal ${AuthService.minPasswordLength} karakter.',
+      );
+      return;
+    }
+    Navigator.of(context).pop((email, password));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _emailController,
+            autofocus: true,
+            keyboardType: TextInputType.emailAddress,
+            autocorrect: false,
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(labelText: 'Email'),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: _passwordController,
+            obscureText: true,
+            textInputAction: TextInputAction.done,
+            decoration: InputDecoration(
+              labelText: 'Kata sandi',
+              errorText: _error,
+            ),
+            onSubmitted: (_) => _submit(),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Simpan')),
       ],
     );
   }

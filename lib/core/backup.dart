@@ -76,6 +76,7 @@ class BackupService {
               WalletsCompanion.insert(
                 name: w['name'] as String,
                 type: WalletType.values[w['type'] as int],
+                iconKey: Value(w['iconKey'] as String?),
                 initialBalance: Value(w['initialBalance'] as int),
                 colorValue: Value(w['colorValue'] as int?),
                 archived: Value(w['archived'] as bool),
