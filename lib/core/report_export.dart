@@ -196,7 +196,7 @@ Future<Uint8List> buildReportPdf({
           ),
         pw.SizedBox(height: 18),
         pw.Text(
-          'Dibuat dari aplikasi Keuangan. Transfer antar-dompet tidak '
+          'Dibuat dari aplikasi Finora. Transfer antar-dompet tidak '
           'dihitung sebagai pemasukan atau pengeluaran.',
           style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
         ),

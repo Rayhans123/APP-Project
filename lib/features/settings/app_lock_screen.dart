@@ -117,7 +117,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.lg),
-                    Text('Keuangan terkunci', style: text.headlineLarge),
+                    Text('Finora terkunci', style: text.headlineLarge),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
                       'Masukkan PIN untuk membuka aplikasi.',

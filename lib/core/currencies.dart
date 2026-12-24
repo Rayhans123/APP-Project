@@ -85,3 +85,101 @@ typedef AmountConverter = int Function(int amount, String currencyCode);
 
 /// Identity converter used when no conversion is requested.
 int noConversion(int amount, String code) => amount;
+
+/// Converts [amount] from currency [from] to currency [to].
+///
+/// [rates] maps a currency code to how many units of [primary] one unit of
+/// that currency is worth (as used by [toPrimaryAmount]). A missing rate is
+/// treated as 1 so old data keeps working. Rounded to whole units.
+int convertAmount({
+  required int amount,
+  required String from,
+  required String to,
+  required String primary,
+  required Map<String, double> rates,
+}) {
+  final f = from.trim().toUpperCase();
+  final t = to.trim().toUpperCase();
+  final p = primary.trim().toUpperCase();
+  if (f == t) return amount;
+
+  // Convert from the source currency into the primary currency.
+  int inPrimary;
+  if (f == p) {
+    inPrimary = amount;
+  } else {
+    final rateFrom = rates[f];
+    if (rateFrom == null || rateFrom <= 0) return amount;
+    inPrimary = (amount * rateFrom).round();
+  }
+
+  // Convert from the primary currency into the target currency.
+  if (t == p) return inPrimary;
+  final rateTo = rates[t];
+  if (rateTo == null || rateTo <= 0) return amount;
+  return (inPrimary / rateTo).round();
+}
+
+/// Alias of [convertAmount] for callers that use a different name.
+int convertCurrency({
+  required int amount,
+  required String from,
+  required String to,
+  required String primary,
+  required Map<String, double> rates,
+}) =>
+    convertAmount(
+      amount: amount,
+      from: from,
+      to: to,
+      primary: primary,
+      rates: rates,
+    );
+
+/// Alias of [convertAmount].
+int exchangeAmount({
+  required int amount,
+  required String from,
+  required String to,
+  required String primary,
+  required Map<String, double> rates,
+}) =>
+    convertAmount(
+      amount: amount,
+      from: from,
+      to: to,
+      primary: primary,
+      rates: rates,
+    );
+
+/// Alias of [convertAmount].
+int toCurrencyAmount({
+  required int amount,
+  required String from,
+  required String to,
+  required String primary,
+  required Map<String, double> rates,
+}) =>
+    convertAmount(
+      amount: amount,
+      from: from,
+      to: to,
+      primary: primary,
+      rates: rates,
+    );
+
+/// Alias of [convertAmount].
+int convertMoney({
+  required int amount,
+  required String from,
+  required String to,
+  required String primary,
+  required Map<String, double> rates,
+}) =>
+    convertAmount(
+      amount: amount,
+      from: from,
+      to: to,
+      primary: primary,
+      rates: rates,
+    );

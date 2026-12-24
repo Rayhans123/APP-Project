@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,7 @@ import '../../app/responsive.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/app_lock.dart';
+import '../../core/app_update.dart';
 import '../../core/auth.dart';
 import '../../core/cloud_sync.dart';
 import '../../core/currencies.dart';
@@ -18,6 +20,7 @@ import '../../core/format.dart';
 import '../../core/motion.dart';
 import '../../core/providers.dart';
 import '../../core/screen_security.dart';
+import '../../core/widget_service.dart';
 import '../../widgets/app_widgets.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -537,19 +540,39 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             title: 'Tentang Aplikasi',
             children: [
               _SettingsTile(
+                icon: Icons.widgets_outlined,
+                color: palette.primary,
+                title: 'Widget Layar Utama',
+                subtitle: HomeWidgetService.isAndroid
+                    ? 'Tambahkan ringkasan saldo ke layar utama'
+                    : HomeWidgetService.isIOS
+                    ? 'Tambahkan Finora dari galeri widget iOS'
+                    : 'Tersedia di aplikasi Android dan iOS',
+                trailing: const Icon(Icons.chevron_right, size: 18),
+                onTap: () => _showWidgetSheet(context, ref),
+              ),
+              _SettingsTile(
+                icon: Icons.system_update_outlined,
+                color: palette.warning,
+                title: 'Periksa Pembaruan',
+                subtitle: 'Versi terpasang v$appVersion ($appBuild)',
+                trailing: const Icon(Icons.chevron_right, size: 18),
+                onTap: () => _showUpdateSheet(context, ref),
+              ),
+              _SettingsTile(
                 icon: Icons.info_outline,
                 color: palette.textSecondary,
-                title: 'Keuangan',
+                title: appBrandName,
                 subtitle: 'Aplikasi pencatatan keuangan pribadi',
                 trailing: _ValueTrailing(
                   palette: palette,
-                  value: 'v1.0.0',
+                  value: 'v$appVersion',
                   chevron: true,
                 ),
                 onTap: () => showAboutDialog(
                   context: context,
-                  applicationName: 'Keuangan',
-                  applicationVersion: '1.0.0',
+                  applicationName: appBrandName,
+                  applicationVersion: appVersion,
                   applicationIcon: Icon(
                     Icons.account_balance_wallet,
                     color: palette.primary,
@@ -971,6 +994,353 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
     if (chosen == null) return;
     ref.read(themeModeProvider.notifier).setMode(chosen);
+  }
+
+  Future<void> _showWidgetSheet(BuildContext context, WidgetRef ref) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      constraints: context.sheetConstraints,
+      builder: (sheetContext) => _WidgetSheet(
+        onPin: () async {
+          final ok = await HomeWidgetService.requestPin();
+          if (!sheetContext.mounted) return;
+          Navigator.of(sheetContext).pop();
+          if (!context.mounted) return;
+          showAppSnackBar(
+            context,
+            ok
+                ? 'Konfirmasi widget dibuka. Tekan Tambahkan.'
+                : 'Widget tidak dapat ditambahkan otomatis. Tahan area kosong '
+                      'di layar utama, pilih Widget, lalu pilih Finora.',
+          );
+        },
+        onRefresh: () async {
+          final balances = ref.read(activeWalletBalancesProvider).value;
+          final count =
+              balances?.where((item) => !item.wallet.archived).length ?? 0;
+          await HomeWidgetService.update(
+            balance: ref.read(totalBalanceProvider),
+            walletCount: count,
+            hidden: ref.read(hideBalanceProvider),
+          );
+          if (!sheetContext.mounted) return;
+          Navigator.of(sheetContext).pop();
+          if (!context.mounted) return;
+          showAppSnackBar(context, 'Data widget diperbarui.');
+        },
+      ),
+    );
+  }
+
+  Future<void> _showUpdateSheet(BuildContext context, WidgetRef ref) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      constraints: context.sheetConstraints,
+      builder: (_) => const _UpdateSheet(),
+    );
+  }
+}
+
+class _WidgetSheet extends StatelessWidget {
+  const _WidgetSheet({required this.onPin, required this.onRefresh});
+
+  final Future<void> Function() onPin;
+  final Future<void> Function() onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final palette = context.palette;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          0,
+          AppSpacing.lg,
+          AppSpacing.xl,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Widget Layar Utama', style: text.titleLarge),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              HomeWidgetService.isAndroid
+                  ? 'Tampilkan total saldo Finora di layar utama. Tekan tombol '
+                        'di bawah untuk membuka konfirmasi pemasangan widget.'
+                  : HomeWidgetService.isIOS
+                  ? 'Tekan lama area kosong di layar utama iPhone, pilih Widget, '
+                        'cari Finora, lalu pilih ukuran widget.'
+                  : 'Widget layar utama tersedia di aplikasi Android dan iOS. '
+                        'Di web, gunakan menu browser "Tambahkan ke layar '
+                        'utama" untuk akses cepat.',
+              style: text.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            if (HomeWidgetService.isAndroid)
+              FilledButton.icon(
+                onPressed: onPin,
+                icon: const Icon(Icons.widgets_outlined, size: 18),
+                label: const Text('Tambahkan Widget'),
+              ),
+            if (HomeWidgetService.isAndroid)
+              const SizedBox(height: AppSpacing.sm),
+            OutlinedButton.icon(
+              onPressed: onRefresh,
+              icon: const Icon(Icons.refresh, size: 18),
+              label: const Text('Perbarui Data Widget'),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Di Android, widget juga dapat ditambahkan lewat layar utama: '
+              'tahan area kosong → Widget → Finora.',
+              style: text.bodySmall?.copyWith(color: palette.textSecondary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _UpdateSheet extends ConsumerStatefulWidget {
+  const _UpdateSheet();
+
+  @override
+  ConsumerState<_UpdateSheet> createState() => _UpdateSheetState();
+}
+
+class _UpdateSheetState extends ConsumerState<_UpdateSheet> {
+  final _urlController = TextEditingController();
+  bool _loading = true;
+  bool _downloading = false;
+  double _progress = 0;
+  String? _error;
+  String? _message;
+  UpdateCheckResult? _result;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadSavedEndpoint() async {
+    final prefs = ref.read(sharedPreferencesProvider);
+    _urlController.text = await UpdateService.savedEndpoint(prefs);
+  }
+
+  Future<void> _check() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+      _message = null;
+    });
+    await _loadSavedEndpoint();
+    if (!mounted) return;
+    try {
+      final prefs = ref.read(sharedPreferencesProvider);
+      final result = await UpdateService.check(prefs);
+      if (!mounted) return;
+      setState(() {
+        _result = result;
+        _loading = false;
+      });
+    } on UpdateException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.message;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Gagal memeriksa pembaruan: $error';
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _saveEndpointAndCheck() async {
+    final prefs = ref.read(sharedPreferencesProvider);
+    await UpdateService.saveEndpoint(prefs, _urlController.text);
+    await _check();
+  }
+
+  Future<void> _download() async {
+    final info = _result?.latest;
+    if (info == null) return;
+    setState(() {
+      _downloading = true;
+      _progress = 0;
+      _message = null;
+    });
+    final message = await UpdateService.downloadAndInstall(
+      info,
+      onProgress: (value) {
+        if (!mounted) return;
+        setState(() => _progress = value);
+      },
+    );
+    if (!mounted) return;
+    setState(() {
+      _downloading = false;
+      _message = message;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final palette = context.palette;
+    final result = _result;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          0,
+          AppSpacing.lg,
+          AppSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Periksa Pembaruan', style: text.titleLarge),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Versi terpasang: v$appVersion ($appBuild)',
+                style: text.bodySmall,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              if (_loading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              if (!_loading && _error != null) ...[
+                Container(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: palette.expense.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                  ),
+                  child: Text(
+                    _error!,
+                    style: text.bodySmall?.copyWith(color: palette.expense),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                if (!kIsWeb) ...[
+                  TextField(
+                    controller: _urlController,
+                    keyboardType: TextInputType.url,
+                    decoration: const InputDecoration(
+                      labelText: 'Alamat server pembaruan',
+                      hintText: 'https://aplikasi-anda.vercel.app',
+                      helperText:
+                          'Isi alamat aplikasi di Vercel atau URL /api/version.',
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
+                FilledButton.icon(
+                  onPressed: _saveEndpointAndCheck,
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: const Text('Coba Lagi'),
+                ),
+              ],
+              if (!_loading && _error == null && result != null) ...[
+                if (!result.hasUpdate) ...[
+                  Row(
+                    children: [
+                      Icon(Icons.verified_outlined, color: palette.income),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          'Aplikasi sudah menggunakan versi terbaru '
+                          '(v${result.latest.version}).',
+                          style: text.bodyMedium,
+                        ),
+                      ),
+                    ],
+                  ),
+                ] else ...[
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    decoration: BoxDecoration(
+                      color: palette.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(AppRadius.card),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Versi baru tersedia: v${result.latest.version}',
+                          style: text.titleMedium,
+                        ),
+                        if (result.latest.notes.isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(result.latest.notes, style: text.bodySmall),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  FilledButton.icon(
+                    onPressed: _downloading ? null : _download,
+                    icon: _downloading
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.system_update_alt, size: 18),
+                    label: Text(
+                      _downloading
+                          ? 'Mengunduh ${(_progress * 100).round()}%'
+                          : kIsWeb
+                          ? 'Buka Tautan Unduhan'
+                          : 'Unduh & Pasang',
+                    ),
+                  ),
+                  if (kIsWeb) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Di web, pembaruan berjalan otomatis saat halaman '
+                      'dimuat ulang. Tombol ini membuka file APK terbaru.',
+                      style: text.bodySmall?.copyWith(
+                        color: palette.textSecondary,
+                      ),
+                    ),
+                  ],
+                ],
+              ],
+              if (_message != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                Text(_message!, style: text.bodySmall),
+              ],
+              const SizedBox(height: AppSpacing.md),
+              OutlinedButton(
+                onPressed: _downloading ? null : _check,
+                child: const Text('Periksa Ulang'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

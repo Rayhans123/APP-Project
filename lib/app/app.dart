@@ -51,7 +51,7 @@ class KeuanganApp extends ConsumerWidget {
     });
 
     return MaterialApp.router(
-      title: 'Keuangan',
+      title: 'Finora',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),

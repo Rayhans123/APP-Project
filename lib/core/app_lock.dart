@@ -68,7 +68,7 @@ class AppLock {
     if (!biometricEnabled) return false;
     try {
       return await _localAuth.authenticate(
-        localizedReason: 'Buka aplikasi Keuangan',
+        localizedReason: 'Buka aplikasi Finora',
         biometricOnly: true,
         persistAcrossBackgrounding: true,
       );

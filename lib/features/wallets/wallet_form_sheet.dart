@@ -193,7 +193,22 @@ class _WalletFormSheetState extends ConsumerState<_WalletFormSheet> {
                     ),
                 ],
                 onChanged: (value) {
-                  if (value != null) setState(() => _currencyCode = value);
+                  if (value == null || value == _currencyCode) return;
+                  final oldCode = _currencyCode;
+                  final current = parseAmount(_balanceController.text);
+                  final rates = ref.read(exchangeRatesProvider);
+                  final primary = ref.read(primaryCurrencyProvider);
+                  final converted = convertAmount(
+                    amount: current,
+                    from: oldCode,
+                    to: value,
+                    primary: primary,
+                    rates: rates,
+                  );
+                  setState(() {
+                    _currencyCode = value;
+                    _balanceController.text = formatAmountInput(converted);
+                  });
                 },
               ),
               const SizedBox(height: AppSpacing.lg),

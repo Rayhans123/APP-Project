@@ -1,17 +1,43 @@
-# keuangan
+# Finora
 
-A new Flutter project.
+Aplikasi pencatatan keuangan pribadi (offline-first) dengan Flutter.
 
-## Getting Started
+## Platform
 
-This project is a starting point for a Flutter application.
+- Android (widget layar utama, APK rilis)
+- Web / Vercel (`vercel.json`, `api/rates.js`, `api/version.js`)
+- iOS (target Runner + sumber widget WidgetKit di `ios/FinoraWidget/`)
 
-A few resources to get you started if this is your first Flutter project:
+## Build dan rilis
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+APK rilis:
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```bash
+flutter build apk --release --dart-define-from-file=.env \
+  --dart-define=APP_VERSION=1.1.0 --dart-define=APP_BUILD=2
+```
+
+Salin APK ke `dist/` dan `web/download/` agar tombol **Periksa Pembaruan**
+bisa mengunduhnya.
+
+## Vercel
+
+1. Import repo di Vercel. `vercel.json` menjalankan
+   `scripts/vercel_build.sh` dan menerbitkan `build/web`.
+2. Isi Environment Variables di dashboard Vercel:
+   - `SUPABASE_URL`, `SUPABASE_ANON_KEY` (opsional, untuk sinkronisasi cloud)
+   - `RATES_API_URL` (opsional)
+   - `UPDATE_API_URL` (opsional, default `/api/version` di web)
+   - `APP_VERSION`, `APP_BUILD`, `APK_URL`, `APP_NOTES` (opsional, untuk
+     `api/version.js`)
+3. Deploy.
+
+Di web, tombol **Periksa Pembaruan** memakai `/api/version` dari domain yang
+sama. Di Android, isi field alamat server pembaruan di dialog pembaruan
+(misalnya `https://nama-proyek.vercel.app`) atau build dengan
+`--dart-define=UPDATE_API_URL=https://nama-proyek.vercel.app`.
+
+## iOS
+
+Folder `ios/` sudah siap. Build iOS membutuhkan macOS + Xcode. Untuk widget
+layar utama iOS, ikuti `ios/FinoraWidget/README.md`.

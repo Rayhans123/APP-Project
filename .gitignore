@@ -57,3 +57,11 @@ app.*.map.json
 
 #korewanandesuka
 .freebuff
+
+# Build output APK lokal (tidak perlu di-commit; salinan untuk Vercel ada di web/download)
+/dist/
+
+# Kunci tanda tangan rilis Android
+*.jks
+*.keystore
+key.properties
