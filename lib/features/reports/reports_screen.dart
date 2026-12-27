@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/responsive.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/format.dart';
@@ -40,6 +41,52 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     return next.start.isBefore(DateTime.now());
   }
 
+  /// Lets the user jump straight to a date, month, or year depending on the
+  /// active report period.
+  Future<void> _pickAnchor() async {
+    final now = DateTime.now();
+    switch (_period) {
+      case ReportPeriod.daily:
+      case ReportPeriod.weekly:
+        final picked = await showDatePicker(
+          context: context,
+          initialDate: _anchor.isAfter(now) ? now : _anchor,
+          firstDate: DateTime(2000),
+          lastDate: DateTime(now.year, now.month, now.day),
+          helpText: 'Pilih tanggal laporan',
+        );
+        if (picked == null || !mounted) return;
+        setState(() => _anchor = picked);
+      case ReportPeriod.monthly:
+        final picked = await showModalBottomSheet<DateTime>(
+          context: context,
+          showDragHandle: true,
+          isScrollControlled: true,
+          constraints: context.sheetConstraints,
+          builder: (_) => _MonthYearPicker(
+            initial: _anchor,
+            lastYear: now.year,
+            lastMonth: now.month,
+          ),
+        );
+        if (picked == null || !mounted) return;
+        setState(() => _anchor = picked);
+      case ReportPeriod.yearly:
+        final picked = await showModalBottomSheet<int>(
+          context: context,
+          showDragHandle: true,
+          isScrollControlled: true,
+          constraints: context.sheetConstraints,
+          builder: (_) => _YearPicker(
+            initialYear: _anchor.year,
+            lastYear: now.year,
+          ),
+        );
+        if (picked == null || !mounted) return;
+        setState(() => _anchor = DateTime(picked, 1, 1));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final padding = const EdgeInsets.fromLTRB(
@@ -73,6 +120,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   onSelectPeriod: _selectPeriod,
                   onPrevious: () => _shift(-1),
                   onNext: _canGoForward ? () => _shift(1) : null,
+                  onPickDate: _pickAnchor,
                   onExportCsv: () => exportReportCsv(
                     context,
                     report: report,
@@ -178,6 +226,7 @@ class _ReportToolbar extends StatelessWidget {
     required this.onSelectPeriod,
     required this.onPrevious,
     required this.onNext,
+    required this.onPickDate,
     required this.onExportCsv,
     required this.onExportPdf,
   });
@@ -187,6 +236,7 @@ class _ReportToolbar extends StatelessWidget {
   final ValueChanged<ReportPeriod> onSelectPeriod;
   final VoidCallback onPrevious;
   final VoidCallback? onNext;
+  final VoidCallback onPickDate;
   final VoidCallback onExportCsv;
   final VoidCallback onExportPdf;
 
@@ -309,12 +359,50 @@ class _ReportToolbar extends StatelessWidget {
               icon: const Icon(Icons.chevron_left),
             ),
             Expanded(
-              child: Semantics(
-                label: 'Periode laporan: $rangeLabel',
-                child: Text(
-                  rangeLabel,
-                  textAlign: TextAlign.center,
-                  style: text.bodyMedium,
+              child: Tooltip(
+                message: 'Pilih tanggal, bulan, atau tahun laporan',
+                child: Semantics(
+                  button: true,
+                  label: 'Periode laporan: $rangeLabel. Ketuk untuk memilih tanggal',
+                  child: InkWell(
+                    onTap: onPickDate,
+                    borderRadius: BorderRadius.circular(AppRadius.input),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.sm,
+                        horizontal: AppSpacing.sm,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.calendar_month_outlined,
+                            size: 16,
+                            color: palette.primary,
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          Flexible(
+                            child: Text(
+                              rangeLabel,
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          Icon(
+                            Icons.expand_more,
+                            size: 16,
+                            color: palette.textSecondary,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -328,12 +416,235 @@ class _ReportToolbar extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
-          'Berkas ekspor mengikuti periode dan filter yang dipilih; '
-          'transfer antar-dompet tidak dihitung sebagai pemasukan atau '
-          'pengeluaran.',
+          'Ketuk tanggal untuk memilih hari, bulan, atau tahun. Berkas ekspor '
+          'mengikuti periode dan filter yang dipilih; transfer antar-dompet '
+          'tidak dihitung sebagai pemasukan atau pengeluaran.',
           style: text.bodySmall?.copyWith(color: palette.textDisabled),
         ),
       ],
+    );
+  }
+}
+
+class _MonthYearPicker extends StatefulWidget {
+  const _MonthYearPicker({
+    required this.initial,
+    required this.lastYear,
+    required this.lastMonth,
+  });
+
+  final DateTime initial;
+  final int lastYear;
+  final int lastMonth;
+
+  @override
+  State<_MonthYearPicker> createState() => _MonthYearPickerState();
+}
+
+class _MonthYearPickerState extends State<_MonthYearPicker> {
+  static const _months = [
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
+  ];
+
+  late int _year = widget.initial.year.clamp(2000, widget.lastYear);
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final text = Theme.of(context).textTheme;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.page,
+          AppSpacing.xs,
+          AppSpacing.page,
+          AppSpacing.xl,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Pilih Bulan Laporan', style: text.titleLarge),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  onPressed: _year > 2000
+                      ? () => setState(() => _year -= 1)
+                      : null,
+                  tooltip: 'Tahun sebelumnya',
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                SizedBox(
+                  width: 84,
+                  child: Text(
+                    '$_year',
+                    textAlign: TextAlign.center,
+                    style: text.titleLarge,
+                  ),
+                ),
+                IconButton(
+                  onPressed: _year < widget.lastYear
+                      ? () => setState(() => _year += 1)
+                      : null,
+                  tooltip: 'Tahun berikutnya',
+                  icon: const Icon(Icons.chevron_right),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              childAspectRatio: 2.5,
+              mainAxisSpacing: AppSpacing.sm,
+              crossAxisSpacing: AppSpacing.sm,
+              children: [
+                for (var i = 0; i < _months.length; i++)
+                  _PickerTile(
+                    label: _months[i],
+                    selected:
+                        _year == widget.initial.year &&
+                        i + 1 == widget.initial.month,
+                    enabled: !(_year == widget.lastYear &&
+                        i + 1 > widget.lastMonth),
+                    onTap: () => Navigator.of(
+                      context,
+                    ).pop(DateTime(_year, i + 1, 1)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Bulan setelah ${_months[widget.lastMonth - 1]} ${widget.lastYear} '
+              'belum memiliki data.',
+              style: text.bodySmall?.copyWith(color: palette.textDisabled),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _YearPicker extends StatelessWidget {
+  const _YearPicker({required this.initialYear, required this.lastYear});
+
+  final int initialYear;
+  final int lastYear;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final years = [for (var year = lastYear; year >= 2000; year--) year];
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.page,
+          AppSpacing.xs,
+          AppSpacing.page,
+          AppSpacing.xl,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Pilih Tahun Laporan', style: text.titleLarge),
+            const SizedBox(height: AppSpacing.md),
+            SizedBox(
+              height: 320,
+              child: SingleChildScrollView(
+                child: Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    for (final year in years)
+                      SizedBox(
+                        width: 88,
+                        child: _PickerTile(
+                          label: '$year',
+                          selected: year == initialYear,
+                          enabled: true,
+                          onTap: () => Navigator.of(context).pop(year),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PickerTile extends StatelessWidget {
+  const _PickerTile({
+    required this.label,
+    required this.selected,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final text = Theme.of(context).textTheme;
+    return Material(
+      color: selected
+          ? palette.primary.withValues(alpha: 0.16)
+          : palette.surfaceElevated,
+      borderRadius: BorderRadius.circular(AppRadius.input),
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        borderRadius: BorderRadius.circular(AppRadius.input),
+        child: Container(
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xs,
+            vertical: AppSpacing.sm,
+          ),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.input),
+            border: Border.all(
+              color: selected ? palette.primary : palette.border,
+            ),
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: text.bodyMedium?.copyWith(
+              color: !enabled
+                  ? palette.textDisabled
+                  : selected
+                  ? palette.primary
+                  : palette.textPrimary,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

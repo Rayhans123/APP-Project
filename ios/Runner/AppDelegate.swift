@@ -2,6 +2,29 @@ import Flutter
 import UIKit
 import WidgetKit
 
+final class WidgetBridge {
+  static let shared = WidgetBridge()
+  var channel: FlutterMethodChannel?
+  var pendingAction: String?
+
+  func send(_ action: String) {
+    if let channel = channel {
+      channel.invokeMethod("launchAction", arguments: action)
+    } else {
+      pendingAction = action
+    }
+  }
+
+  func handle(url: URL) {
+    guard url.scheme == "finora" else { return }
+    let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+    let isQuickAdd = components?.host == "quick-add" || url.path == "/quick-add"
+    guard isQuickAdd else { return }
+    let kind = components?.queryItems?.first(where: { $0.name == "kind" })?.value
+    send(kind == "income" ? "quick_add_income" : "quick_add_expense")
+  }
+}
+
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let appGroup = "group.com.example.keuangan"
@@ -25,6 +48,7 @@ import WidgetKit
       name: "keuangan/widget",
       binaryMessenger: messenger
     )
+    WidgetBridge.shared.channel = widgetChannel
     widgetChannel.setMethodCallHandler { [weak self] call, result in
       switch call.method {
       case "update":
@@ -33,6 +57,10 @@ import WidgetKit
       case "canPin", "pin":
         // iOS widgets are added from the system widget gallery.
         result(false)
+      case "getLaunchAction":
+        let action = WidgetBridge.shared.pendingAction
+        WidgetBridge.shared.pendingAction = nil
+        result(action)
       default:
         result(FlutterMethodNotImplemented)
       }
@@ -62,17 +90,28 @@ import WidgetKit
   private func syncWidgetData() {
     let defaults = UserDefaults.standard
     guard let group = UserDefaults(suiteName: appGroup) else { return }
+    let keys = [
+      "widget_balance_value",
+      "widget_balance_label",
+      "widget_summary",
+      "widget_today_income",
+      "widget_today_expense",
+      "widget_month_income",
+      "widget_month_expense",
+      "widget_chart_income",
+      "widget_chart_expense",
+      "widget_chart_labels",
+      "widget_style",
+      "widget_updated_at"
+    ]
+    for key in keys {
+      if let value = defaults.object(forKey: "flutter.\(key)") {
+        group.set(value, forKey: key)
+      }
+    }
     group.set(
-      defaults.string(forKey: "flutter.widget_balance_label") ?? "Rp 0",
-      forKey: "widget_balance_label"
-    )
-    group.set(
-      defaults.string(forKey: "flutter.widget_summary") ?? "Belum ada data",
-      forKey: "widget_summary"
-    )
-    group.set(
-      defaults.string(forKey: "flutter.widget_updated_at") ?? "",
-      forKey: "widget_updated_at"
+      defaults.bool(forKey: "flutter.widget_balance_hidden"),
+      forKey: "widget_balance_hidden"
     )
     group.synchronize()
     WidgetCenter.shared.reloadAllTimelines()

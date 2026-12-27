@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.core.content.FileProvider
@@ -15,20 +16,57 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 class MainActivity : FlutterFragmentActivity() {
+    private var widgetChannel: MethodChannel? = null
+    private var pendingWidgetAction: String? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        consumeWidgetAction(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val action = consumeWidgetAction(intent)
+        if (action != null) {
+            pendingWidgetAction = action
+            widgetChannel?.invokeMethod("launchAction", action)
+        }
+    }
+
+    private fun consumeWidgetAction(intent: Intent?): String? {
+        val action = intent
+            ?.getStringExtra(KeuanganWidgetProvider.EXTRA_WIDGET_ACTION)
+            ?.takeIf { it.isNotBlank() }
+            ?: return null
+        intent.removeExtra(KeuanganWidgetProvider.EXTRA_WIDGET_ACTION)
+        return action
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "keuangan/widget")
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "update" -> {
-                        KeuanganWidgetProvider.updateAll(applicationContext)
-                        result.success(null)
-                    }
-                    "canPin" -> result.success(canPinWidget())
-                    "pin" -> requestPinWidget(result)
-                    else -> result.notImplemented()
+        val widgetChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "keuangan/widget"
+        )
+        this.widgetChannel = widgetChannel
+        widgetChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "update" -> {
+                    KeuanganWidgetProvider.updateAll(applicationContext)
+                    result.success(null)
                 }
+                "canPin" -> result.success(canPinWidget())
+                "pin" -> requestPinWidget(result)
+                "getLaunchAction" -> {
+                    // Hand the action from the launching widget intent to Dart.
+                    val action = pendingWidgetAction ?: consumeWidgetAction(intent)
+                    pendingWidgetAction = null
+                    result.success(action)
+                }
+                else -> result.notImplemented()
             }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "keuangan/update")
             .setMethodCallHandler { call, result ->
                 if (call.method == "installApk") {

@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +10,7 @@ import '../../core/db/database.dart';
 import '../../core/format.dart';
 import '../../core/providers.dart';
 import '../../widgets/app_widgets.dart';
+import '../../widgets/attachment_photo.dart';
 
 Future<void> showTransactionActionsSheet(
   BuildContext context,
@@ -144,35 +143,21 @@ class _TransactionDetailSheet extends ConsumerWidget {
             ],
             if (entry.attachmentPath.trim().isNotEmpty) ...[
               const SizedBox(height: AppSpacing.md),
-              Text('Lampiran bukti', style: text.bodyMedium),
-              const SizedBox(height: AppSpacing.sm),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.input),
-                child: Image.file(
-                  File(entry.attachmentPath),
-                  height: 200,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => AppCard(
-                    border: true,
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.broken_image_outlined,
-                          color: palette.textSecondary,
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: Text(
-                            'Gambar lampiran tidak dapat dibuka.',
-                            style: text.bodySmall,
-                          ),
-                        ),
-                      ],
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('Lampiran bukti', style: text.bodyMedium),
+                  ),
+                  Text(
+                    'Ketuk untuk memperbesar',
+                    style: text.bodySmall?.copyWith(
+                      color: palette.textDisabled,
                     ),
                   ),
-                ),
+                ],
               ),
+              const SizedBox(height: AppSpacing.sm),
+              AttachmentPhoto(source: entry.attachmentPath, height: 200),
             ],
             const SizedBox(height: AppSpacing.xl),
             Row(

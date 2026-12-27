@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/app_lock.dart';
 import '../core/auth.dart';
 import '../core/cloud_sync.dart';
+import '../core/db/database.dart';
 import '../core/exchange_rates.dart';
 import '../core/motion.dart';
 import '../core/notification_checks.dart';
@@ -86,10 +87,12 @@ class _StartupTasks extends ConsumerStatefulWidget {
   ConsumerState<_StartupTasks> createState() => _StartupTasksState();
 }
 
-class _StartupTasksState extends ConsumerState<_StartupTasks> {
+class _StartupTasksState extends ConsumerState<_StartupTasks>
+    with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (liveRatesAvailable) {
@@ -108,6 +111,28 @@ class _StartupTasksState extends ConsumerState<_StartupTasks> {
         unawaited(ScreenSecurity.setEnabled(true));
       }
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Pull the latest market rates again whenever the app comes back.
+    if (state == AppLifecycleState.resumed && liveRatesAvailable) {
+      unawaited(
+        ref
+            .read(exchangeRatesProvider.notifier)
+            .refreshIfStale()
+            .catchError((Object error) {
+              debugPrint('Pembaruan kurs gagal: $error');
+              return false;
+            }),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   Future<void> _autoSync() async {
@@ -138,10 +163,39 @@ class _WidgetSummarySync extends ConsumerStatefulWidget {
 }
 
 class _WidgetSummarySyncState extends ConsumerState<_WidgetSummarySync> {
+  StreamSubscription<String>? _launchSub;
+  String? _pendingAction;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
+    HomeWidgetService.init();
+    _launchSub = HomeWidgetService.launchActions.listen(_handleLaunch);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      _sync();
+      final action = await HomeWidgetService.takeLaunchAction();
+      if (action != null) _handleLaunch(action);
+    });
+  }
+
+  @override
+  void dispose() {
+    _launchSub?.cancel();
+    super.dispose();
+  }
+
+  void _handleLaunch(String action) {
+    if (!mounted) return;
+    final location = HomeWidgetService.quickAddRouteFor(action);
+    if (location == null) return;
+    if (!ref.read(loggedInProvider)) {
+      _pendingAction = action;
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(ref.read(routerProvider).push(location));
+    });
   }
 
   void _sync() {
@@ -149,8 +203,12 @@ class _WidgetSummarySyncState extends ConsumerState<_WidgetSummarySync> {
     final balances = ref.read(activeWalletBalancesProvider).value;
     final count =
         balances?.where((item) => !item.wallet.archived).length ?? 0;
+    final transactions =
+        ref.read(transactionsProvider).value ?? const <TransactionDetails>[];
     unawaited(
-      HomeWidgetService.update(
+      syncHomeWidget(
+        transactions: transactions,
+        convert: ref.read(amountConverterProvider),
         balance: ref.read(totalBalanceProvider),
         walletCount: count,
         hidden: ref.read(hideBalanceProvider),
@@ -162,6 +220,14 @@ class _WidgetSummarySyncState extends ConsumerState<_WidgetSummarySync> {
   Widget build(BuildContext context) {
     ref.listen<int>(totalBalanceProvider, (_, _) => _sync());
     ref.listen<bool>(hideBalanceProvider, (_, _) => _sync());
+    ref.listen<PeriodSummary>(currentMonthSummaryProvider, (_, _) => _sync());
+    ref.listen<bool>(loggedInProvider, (_, next) {
+      final action = _pendingAction;
+      if (next && action != null) {
+        _pendingAction = null;
+        _handleLaunch(action);
+      }
+    });
     return widget.child;
   }
 }

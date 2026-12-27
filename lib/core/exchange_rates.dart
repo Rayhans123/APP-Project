@@ -10,16 +10,40 @@ import 'currencies.dart';
 /// Bisa diganti lewat `--dart-define=RATES_API_URL=https://...`.
 const String _ratesApiOverride = String.fromEnvironment('RATES_API_URL');
 
-/// True when the app can fetch live rates: either an explicit endpoint is
-/// given or the app runs on the web next to its own `/api/rates` function.
-bool get liveRatesAvailable =>
-    _ratesApiOverride.trim().isNotEmpty || kIsWeb;
+/// Public fallback endpoint used by the mobile apps when no proxy URL is set.
+/// It returns USD-based rates in the same `{ rates: { ... } }` shape as the
+/// Vercel `/api/rates` function.
+const String _publicUsdRatesUrl = 'https://open.er-api.com/v6/latest/USD';
+
+/// True when the app can fetch live rates. Every platform can reach a rate
+/// source now: the mobile apps use the public endpoint or `RATES_API_URL`,
+/// while the web build uses its own `/api/rates` function.
+bool get liveRatesAvailable => true;
 
 String get ratesApiUrl {
   final override = _ratesApiOverride.trim();
   if (override.isNotEmpty) return override;
-  return '/api/rates';
+  if (kIsWeb) return '/api/rates';
+  return _publicUsdRatesUrl;
 }
+
+/// Reference USD-based rates (how many units of a currency one USD buys).
+/// Used only when no live or saved rate is available yet, so a foreign wallet
+/// is never treated as 1:1 with the primary currency.
+const Map<String, double> fallbackUsdRates = {
+  'USD': 1,
+  'IDR': 16300,
+  'EUR': 0.92,
+  'SGD': 1.34,
+  'MYR': 4.45,
+  'JPY': 156,
+  'GBP': 0.79,
+  'AUD': 1.53,
+};
+
+/// Reference rates relative to [primary], ready for [toPrimaryAmount].
+Map<String, double> fallbackRatesFor(String primary) =>
+    primaryRatesFromUsd(fallbackUsdRates, primary);
 
 /// Converts a USD-based rate table (how many units of each currency one USD
 /// is worth) into the map used by [toPrimaryAmount]: how many units of

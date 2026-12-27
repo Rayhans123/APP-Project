@@ -1,10 +1,9 @@
-import 'dart:io';
-
 import 'package:drift/drift.dart' show Value;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/responsive.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/app_icons.dart';
@@ -15,6 +14,7 @@ import '../../core/format.dart';
 import '../../core/providers.dart';
 import '../../core/tag_rules.dart';
 import '../../widgets/app_widgets.dart';
+import '../../widgets/attachment_photo.dart';
 import '../wallets/wallet_form_sheet.dart';
 
 class TransactionFormScreen extends ConsumerStatefulWidget {
@@ -97,8 +97,56 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
   }
 
   Future<void> _pickAttachment() async {
+    final source = await showModalBottomSheet<AttachmentSource>(
+      context: context,
+      showDragHandle: true,
+      constraints: context.sheetConstraints,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.page,
+            0,
+            AppSpacing.page,
+            AppSpacing.lg,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Unggah Foto Bukti',
+                style: Theme.of(sheetContext).textTheme.titleLarge,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Ambil foto langsung atau pilih dari galeri.',
+                style: Theme.of(sheetContext).textTheme.bodySmall,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: const Text('Ambil dari kamera'),
+                onTap: () => Navigator.of(
+                  sheetContext,
+                ).pop(AttachmentSource.camera),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Pilih dari galeri'),
+                onTap: () => Navigator.of(
+                  sheetContext,
+                ).pop(AttachmentSource.gallery),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
     try {
-      final path = await AttachmentService.pickAndSave();
+      final path = await AttachmentService.pickAndSave(source: source);
       if (path == null || !mounted) return;
       final previous = _attachmentPath;
       setState(() => _attachmentPath = path);
@@ -107,7 +155,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
       }
     } catch (_) {
       if (!mounted) return;
-      showAppSnackBar(context, 'Gagal memilih gambar.', error: true);
+      showAppSnackBar(context, 'Gagal mengunggah foto.', error: true);
     }
   }
 
@@ -409,33 +457,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                 Text('Lampiran bukti (opsional)', style: text.labelLarge),
                 const SizedBox(height: AppSpacing.sm),
                 if (_attachmentPath.isNotEmpty) ...[
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.input),
-                    child: Image.file(
-                      File(_attachmentPath),
-                      height: 180,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => AppCard(
-                        border: true,
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.broken_image_outlined,
-                              color: palette.textSecondary,
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              child: Text(
-                                'Gambar tidak dapat dibuka.',
-                                style: text.bodySmall,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                  AttachmentPhoto(source: _attachmentPath),
                   const SizedBox(height: AppSpacing.sm),
                 ],
                 Row(
@@ -444,13 +466,13 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                       child: OutlinedButton.icon(
                         onPressed: _pickAttachment,
                         icon: const Icon(
-                          Icons.photo_camera_outlined,
+                          Icons.add_a_photo_outlined,
                           size: 18,
                         ),
                         label: Text(
                           _attachmentPath.isEmpty
-                              ? 'Pilih gambar struk'
-                              : 'Ganti gambar',
+                              ? 'Unggah foto struk'
+                              : 'Ganti foto',
                         ),
                       ),
                     ),

@@ -814,7 +814,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     );
     if (chosen == null || chosen == current) return;
-    // Convert every stored balance with the latest rates when currency changes.
+    // Always try the latest market rates first. When offline, re-base the
+    // saved rates, and as a last resort use the built-in market table so an
+    // amount is never treated as 1:1 across different currencies.
     Map<String, double>? latest;
     if (liveRatesAvailable) {
       try {
@@ -823,21 +825,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         latest = null;
       }
     }
-    final nextRates =
-        (latest != null && latest.isNotEmpty)
+    final fromMarket = latest != null && latest.isNotEmpty;
+    final rebased = rebaseRates(
+      oldPrimary: current,
+      newPrimary: chosen,
+      oldRates: ref.read(exchangeRatesProvider),
+    );
+    final nextRates = fromMarket
         ? latest
-        : rebaseRates(
-            oldPrimary: current,
-            newPrimary: chosen,
-            oldRates: ref.read(exchangeRatesProvider),
-          );
+        : (rebased.isNotEmpty ? rebased : fallbackRatesFor(chosen));
     ref.read(primaryCurrencyProvider.notifier).setCode(chosen);
-    await ref.read(exchangeRatesProvider.notifier).setRates(nextRates);
+    await ref.read(exchangeRatesProvider.notifier).setRates(
+      nextRates,
+      updatedAt: fromMarket ? DateTime.now() : null,
+      markUpdated: fromMarket,
+    );
     if (!context.mounted) return;
-    final message = latest != null && latest.isNotEmpty
+    final message = fromMarket
         ? 'Mata uang utama: $chosen. Nilai uang dikonversi dengan kurs terbaru.'
         : nextRates.isNotEmpty
-        ? 'Mata uang utama: $chosen. Nilai uang dikonversi dengan kurs tersimpan.'
+        ? 'Mata uang utama: $chosen. Nilai uang dikonversi dengan kurs pasar terakhir.'
         : 'Mata uang utama: $chosen. Kurs terbaru belum dapat diambil.';
     showAppSnackBar(context, message, error: nextRates.isEmpty);
   }
@@ -1019,7 +1026,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           final balances = ref.read(activeWalletBalancesProvider).value;
           final count =
               balances?.where((item) => !item.wallet.archived).length ?? 0;
-          await HomeWidgetService.update(
+          final transactions =
+              ref.read(transactionsProvider).value ??
+              const <TransactionDetails>[];
+          await syncHomeWidget(
+            transactions: transactions,
+            convert: ref.read(amountConverterProvider),
             balance: ref.read(totalBalanceProvider),
             walletCount: count,
             hidden: ref.read(hideBalanceProvider),
@@ -1044,18 +1056,61 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 }
 
-class _WidgetSheet extends StatelessWidget {
+class _WidgetSheet extends ConsumerStatefulWidget {
   const _WidgetSheet({required this.onPin, required this.onRefresh});
 
   final Future<void> Function() onPin;
   final Future<void> Function() onRefresh;
 
   @override
+  ConsumerState<_WidgetSheet> createState() => _WidgetSheetState();
+}
+
+class _WidgetSheetState extends ConsumerState<_WidgetSheet> {
+  String _style = WidgetStyle.ringkasan;
+
+  @override
+  void initState() {
+    super.initState();
+    HomeWidgetService.style().then((value) {
+      if (mounted) setState(() => _style = value);
+    });
+  }
+
+  Future<void> _selectStyle(String style) async {
+    if (_style == style) return;
+    setState(() => _style = style);
+    await HomeWidgetService.setStyle(style);
+    if (!mounted) return;
+    showAppSnackBar(context, 'Desain widget diperbarui.');
+  }
+
+  @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final palette = context.palette;
+    const designs = [
+      (
+        key: WidgetStyle.ringkasan,
+        label: 'Ringkasan',
+        description: 'Saldo, masuk/keluar hari ini & bulan ini',
+        icon: Icons.dashboard_customize_outlined,
+      ),
+      (
+        key: WidgetStyle.grafik,
+        label: 'Grafik',
+        description: 'Saldo dengan grafik 7 hari terakhir',
+        icon: Icons.bar_chart,
+      ),
+      (
+        key: WidgetStyle.minimal,
+        label: 'Minimal',
+        description: 'Hanya saldo dan tombol tampilkan saldo',
+        icon: Icons.crop_square,
+      ),
+    ];
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.lg,
           0,
@@ -1070,37 +1125,132 @@ class _WidgetSheet extends StatelessWidget {
             const SizedBox(height: AppSpacing.xs),
             Text(
               HomeWidgetService.isAndroid
-                  ? 'Tampilkan total saldo Finora di layar utama. Tekan tombol '
-                        'di bawah untuk membuka konfirmasi pemasangan widget.'
+                  ? 'Tampilkan saldo, catatan masuk/keluar hari ini dan bulan '
+                        'ini, tombol catat cepat, dan tombol tampilkan saldo '
+                        'langsung di layar utama. Widget tetap bekerja tanpa '
+                        'membuka aplikasi.'
                   : HomeWidgetService.isIOS
                   ? 'Tekan lama area kosong di layar utama iPhone, pilih Widget, '
-                        'cari Finora, lalu pilih ukuran widget.'
+                        'cari Finora, lalu pilih desain yang diinginkan.'
                   : 'Widget layar utama tersedia di aplikasi Android dan iOS. '
                         'Di web, gunakan menu browser "Tambahkan ke layar '
                         'utama" untuk akses cepat.',
               style: text.bodySmall,
             ),
             const SizedBox(height: AppSpacing.lg),
+            Text('Pilih desain widget', style: text.labelLarge),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < designs.length; i++) ...[
+                  if (i > 0) const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: _WidgetDesignCard(
+                      label: designs[i].label,
+                      description: designs[i].description,
+                      icon: designs[i].icon,
+                      selected: _style == designs[i].key,
+                      onTap: () => _selectStyle(designs[i].key),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
             if (HomeWidgetService.isAndroid)
               FilledButton.icon(
-                onPressed: onPin,
+                onPressed: widget.onPin,
                 icon: const Icon(Icons.widgets_outlined, size: 18),
                 label: const Text('Tambahkan Widget'),
               ),
             if (HomeWidgetService.isAndroid)
               const SizedBox(height: AppSpacing.sm),
             OutlinedButton.icon(
-              onPressed: onRefresh,
+              onPressed: widget.onRefresh,
               icon: const Icon(Icons.refresh, size: 18),
               label: const Text('Perbarui Data Widget'),
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
               'Di Android, widget juga dapat ditambahkan lewat layar utama: '
-              'tahan area kosong → Widget → Finora.',
+              'tahan area kosong → Widget → Finora. Ukuran widget menyesuaikan '
+              'ruang yang tersedia di layar utama.',
               style: text.bodySmall?.copyWith(color: palette.textSecondary),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WidgetDesignCard extends StatelessWidget {
+  const _WidgetDesignCard({
+    required this.label,
+    required this.description,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final String description;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final text = Theme.of(context).textTheme;
+    return Material(
+      color: selected
+          ? palette.primary.withValues(alpha: 0.12)
+          : palette.surfaceElevated,
+      borderRadius: BorderRadius.circular(AppRadius.card),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(
+              color: selected ? palette.primary : palette.border,
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    icon,
+                    size: 20,
+                    color: selected ? palette.primary : palette.textSecondary,
+                  ),
+                  const Spacer(),
+                  if (selected)
+                    Icon(
+                      Icons.check_circle,
+                      size: 18,
+                      color: palette.primary,
+                    ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(label, style: text.titleSmall),
+              const SizedBox(height: 2),
+              Text(
+                description,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: text.bodySmall?.copyWith(color: palette.textSecondary),
+              ),
+            ],
+          ),
         ),
       ),
     );

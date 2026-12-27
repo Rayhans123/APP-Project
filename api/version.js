@@ -1,14 +1,15 @@
 // Vercel Serverless Function: GET /api/version
 // Reports the latest Finora version and where to download the Android APK.
 // Override the defaults with Vercel Environment Variables:
-//   APP_VERSION (e.g. 1.1.0), APP_BUILD (e.g. 2),
-//   APK_URL (e.g. /download/finora-1.1.0.apk), APP_NOTES.
+//   APP_VERSION (e.g. 1.2.0), APP_BUILD (e.g. 3),
+//   APK_URL (e.g. /download/finora-1.2.0.apk), APP_NOTES.
 
-const DEFAULT_VERSION = '1.1.0';
-const DEFAULT_BUILD = 2;
-const DEFAULT_APK_URL = '/download/finora-1.1.0.apk';
+const DEFAULT_VERSION = '1.2.0';
+const DEFAULT_BUILD = 3;
+const DEFAULT_APK_URL = '/download/finora-1.2.0.apk';
 const DEFAULT_NOTES =
-  'Widget layar utama, dukungan iOS, dan tombol periksa pembaruan.';
+  'Widget dinamis dengan grafik dan tombol catat cepat, unggah foto, ' +
+  'kurs terbaru, login baru, dan pemilih tanggal laporan.';
 
 module.exports = async function handler(req, res) {
   if (req.method && req.method !== 'GET') {

@@ -85,18 +85,24 @@ class ExchangeRatesController extends Notifier<Map<String, double>> {
 
   @override
   Map<String, double> build() {
+    final primary = ref.watch(primaryCurrencyProvider);
+    final fallback = fallbackRatesFor(primary);
     final raw = ref.watch(sharedPreferencesProvider).getString(_key);
-    if (raw == null || raw.isEmpty) return const {};
+    if (raw == null || raw.isEmpty) return fallback;
     try {
       final decoded = jsonDecode(raw);
-      if (decoded is Map) {
+      if (decoded is Map && decoded.isNotEmpty) {
+        // Keep every supported currency convertible: stored rates win, and
+        // any currency that is still missing falls back to the market table.
         return {
+          ...fallback,
           for (final entry in decoded.entries)
-            entry.key.toString(): (entry.value as num).toDouble(),
+            if ((entry.value as num).toDouble() > 0)
+              entry.key.toString(): (entry.value as num).toDouble(),
         };
       }
     } catch (_) {}
-    return const {};
+    return fallback;
   }
 
   Future<void> setRate(String code, double rate) async {
@@ -115,6 +121,7 @@ class ExchangeRatesController extends Notifier<Map<String, double>> {
   Future<void> setRates(
     Map<String, double> rates, {
     DateTime? updatedAt,
+    bool markUpdated = true,
   }) async {
     final next = <String, double>{
       for (final entry in rates.entries)
@@ -127,7 +134,11 @@ class ExchangeRatesController extends Notifier<Map<String, double>> {
       ref.read(ratesUpdatedAtProvider.notifier).set(null);
     } else {
       await prefs.setString(_key, jsonEncode(next));
-      ref.read(ratesUpdatedAtProvider.notifier).set(updatedAt ?? DateTime.now());
+      if (markUpdated) {
+        ref
+            .read(ratesUpdatedAtProvider.notifier)
+            .set(updatedAt ?? DateTime.now());
+      }
     }
   }
 
@@ -135,7 +146,7 @@ class ExchangeRatesController extends Notifier<Map<String, double>> {
   /// Returns true when new rates were saved. Does nothing when live rates are
   /// not available on this platform.
   Future<bool> refreshIfStale({
-    Duration maxAge = const Duration(hours: 24),
+    Duration maxAge = const Duration(hours: 6),
     bool force = false,
   }) async {
     if (!force && !liveRatesAvailable) return false;
@@ -154,12 +165,13 @@ class ExchangeRatesController extends Notifier<Map<String, double>> {
       await setRates(rates, updatedAt: DateTime.now());
       return true;
     } catch (_) {
+      // Keep saved rates (or the built-in market fallback) when offline.
       return false;
     }
   }
 
   Future<void> clear() async {
-    state = const {};
+    state = fallbackRatesFor(ref.read(primaryCurrencyProvider));
     await ref.read(sharedPreferencesProvider).remove(_key);
     ref.read(ratesUpdatedAtProvider.notifier).set(null);
   }

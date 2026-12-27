@@ -6,11 +6,13 @@ import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/app_icons.dart';
 import '../../app/responsive.dart';
+import '../../core/attachments.dart';
 import '../../core/db/database.dart';
 import '../../core/format.dart';
 import '../../core/providers.dart';
 import '../../core/tag_rules.dart';
 import '../../widgets/app_widgets.dart';
+import '../../widgets/attachment_photo.dart';
 
 /// Small form for a fast entry: amount, kind, and category only. Used from the
 /// dashboard so a coffee can be recorded in a few taps.
@@ -50,6 +52,8 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
   String _templateTags = '';
   String? _amountError;
   bool _saving = false;
+  bool _saved = false;
+  String _attachmentPath = '';
 
   @override
   void initState() {
@@ -69,10 +73,77 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
 
   @override
   void dispose() {
+    if (!_saved && _attachmentPath.isNotEmpty) {
+      AttachmentService.deleteIfExists(_attachmentPath);
+    }
     _amountController.dispose();
     _noteController.dispose();
     _amountFocus.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickAttachment() async {
+    final source = await showModalBottomSheet<AttachmentSource>(
+      context: context,
+      showDragHandle: true,
+      constraints: context.sheetConstraints,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.page,
+            0,
+            AppSpacing.page,
+            AppSpacing.lg,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Unggah Foto Bukti',
+                style: Theme.of(sheetContext).textTheme.titleLarge,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: const Text('Ambil dari kamera'),
+                onTap: () => Navigator.of(
+                  sheetContext,
+                ).pop(AttachmentSource.camera),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Pilih dari galeri'),
+                onTap: () => Navigator.of(
+                  sheetContext,
+                ).pop(AttachmentSource.gallery),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+    try {
+      final path = await AttachmentService.pickAndSave(source: source);
+      if (path == null || !mounted) return;
+      final previous = _attachmentPath;
+      setState(() => _attachmentPath = path);
+      if (previous.isNotEmpty) {
+        await AttachmentService.deleteIfExists(previous);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      showAppSnackBar(context, 'Gagal mengunggah foto.', error: true);
+    }
+  }
+
+  Future<void> _removeAttachment() async {
+    final path = _attachmentPath;
+    setState(() => _attachmentPath = '');
+    await AttachmentService.deleteIfExists(path);
   }
 
   void _applyTemplate(TransactionTemplate template) {
@@ -180,11 +251,13 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
           tags: Value(
             mergeTags(_templateTags, tagsFromRules(note, rules)),
           ),
+          attachmentPath: Value(_attachmentPath),
         ),
       );
       await ref
           .read(sharedPreferencesProvider)
           .setInt(_lastWalletKey, walletId);
+      _saved = true;
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (_) {
@@ -327,6 +400,34 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
                   hintText: 'Catatan (opsional)',
                 ),
                 onSubmitted: (_) => _saving ? null : _save(),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              if (_attachmentPath.isNotEmpty) ...[
+                AttachmentPhoto(source: _attachmentPath, height: 140),
+                const SizedBox(height: AppSpacing.sm),
+              ],
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _saving ? null : _pickAttachment,
+                      icon: const Icon(Icons.add_a_photo_outlined, size: 18),
+                      label: Text(
+                        _attachmentPath.isEmpty
+                            ? 'Unggah foto bukti'
+                            : 'Ganti foto',
+                      ),
+                    ),
+                  ),
+                  if (_attachmentPath.isNotEmpty) ...[
+                    const SizedBox(width: AppSpacing.sm),
+                    IconButton(
+                      tooltip: 'Hapus foto',
+                      onPressed: _saving ? null : _removeAttachment,
+                      icon: const Icon(Icons.delete_outline),
+                    ),
+                  ],
+                ],
               ),
               const SizedBox(height: AppSpacing.sm),
               Align(

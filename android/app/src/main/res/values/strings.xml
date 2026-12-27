@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_description">Ringkasan total saldo Finora</string>
+    <string name="widget_description">Ringkasan saldo, pemasukan/pengeluaran hari ini dan bulan ini, grafik, serta tombol catat cepat Finora</string>
 </resources>

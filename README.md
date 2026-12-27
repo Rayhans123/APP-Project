@@ -14,7 +14,7 @@ APK rilis:
 
 ```bash
 flutter build apk --release --dart-define-from-file=.env \
-  --dart-define=APP_VERSION=1.1.0 --dart-define=APP_BUILD=2
+  --dart-define=APP_VERSION=1.2.0 --dart-define=APP_BUILD=3
 ```
 
 Salin APK ke `dist/` dan `web/download/` agar tombol **Periksa Pembaruan**

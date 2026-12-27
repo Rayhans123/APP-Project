@@ -32,6 +32,19 @@
 	<string>Akses galeri dipakai untuk memilih lampiran transaksi dan file impor.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Simpan bukti transaksi atau laporan ke galeri.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>com.example.keuangan</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>finora</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

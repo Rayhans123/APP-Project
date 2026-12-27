@@ -38,9 +38,10 @@ extension AppResponsive on BuildContext {
     return AppSpacing.page;
   }
 
-  /// Widest the page content may be, so lines stay readable on wide screens.
+  /// Widest the page content may be. Desktop uses the full width so there
+  /// are no empty side margins on laptops, PCs, and wide web windows.
   double get contentMaxWidth {
-    if (isDesktop) return 1180;
+    if (isDesktop) return double.infinity;
     if (isTablet) return 760;
     return double.infinity;
   }
