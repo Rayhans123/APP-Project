@@ -10,15 +10,50 @@ Aplikasi pencatatan keuangan pribadi (offline-first) dengan Flutter.
 
 ## Build dan rilis
 
-APK rilis:
+### Rilis lewat GitHub Releases (disarankan)
+
+Workflow `.github/workflows/release.yml` membangun APK rilis dan
+mengunggahnya ke GitHub Releases saat tag `v*` di-push. APK tidak perlu
+di-commit ke repo.
+
+Langkah rilis:
+
+1. Naikkan `version` di `pubspec.yaml`, misalnya `1.3.0+4`.
+2. Perbarui `DEFAULT_VERSION`, `DEFAULT_BUILD`, dan `DEFAULT_NOTES` di
+   `api/version.js` (atau isi lewat Environment Variables Vercel).
+3. Commit dan push perubahan ke branch rilis.
+4. Buat lalu push tag:
+
+   ```bash
+   git tag v1.3.0
+   git push origin v1.3.0
+   ```
+
+5. Workflow membuat release `v1.3.0` dengan aset `finora.apk` dan
+   `finora-1.3.0.apk`.
+6. Atur `APK_URL` di Environment Variables Vercel ke
+   `https://github.com/Rayhans123/APP-Project/releases/latest/download/finora.apk`
+   (atau ubah default di `api/version.js`).
+
+Isi GitHub Secrets yang dipakai workflow (Settings → Secrets and variables →
+Actions):
+
+- `SUPABASE_URL`, `SUPABASE_ANON_KEY` (opsional)
+- `RATES_API_URL`, `UPDATE_API_URL` (opsional)
+- `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
+  `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` (opsional, untuk tanda tangan
+  rilis yang proper)
+
+Jika memakai keystore rilis untuk pertama kali, aplikasi lama yang
+terpasang dengan kunci debug perlu di-uninstall dulu karena tanda
+tangannya berbeda.
+
+### Build manual
 
 ```bash
 flutter build apk --release --dart-define-from-file=.env \
-  --dart-define=APP_VERSION=1.2.0 --dart-define=APP_BUILD=3
+  --dart-define=APP_VERSION=1.3.0 --dart-define=APP_BUILD=4
 ```
-
-Salin APK ke `dist/` dan `web/download/` agar tombol **Periksa Pembaruan**
-bisa mengunduhnya.
 
 ## Vercel
 

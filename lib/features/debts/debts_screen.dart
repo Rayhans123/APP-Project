@@ -11,6 +11,7 @@ import '../../core/debts.dart';
 import '../../core/format.dart';
 import '../../core/providers.dart';
 import '../../widgets/app_widgets.dart';
+import '../../core/localization.dart';
 
 enum _DebtFilter { all, receivable, payable, settled }
 
@@ -31,12 +32,12 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
     final progressAsync = ref.watch(debtProgressProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Hutang & Piutang')),
+      appBar: AppBar(title: Text(tr('Hutang & Piutang'))),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'fab-debts',
         onPressed: () => _showDebtForm(context),
         icon: const Icon(Icons.add),
-        label: const Text('Tambah'),
+        label: Text(tr('Tambah')),
       ),
       body: progressAsync.when(
         loading: () => const AppLoading(),
@@ -61,11 +62,11 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
               children: [
                 AppEmptyState(
                   icon: Icons.handshake_outlined,
-                  title: 'Belum ada hutang atau piutang',
+                  title: tr('Belum ada hutang atau piutang'),
                   message:
                       'Catat uang yang kamu pinjam atau pinjamkan agar sisa '
                       'kewajibannya mudah dipantau.',
-                  actionLabel: 'Tambah catatan',
+                  actionLabel: tr('Tambah catatan'),
                   onAction: () => _showDebtForm(context),
                 ),
               ],
@@ -88,27 +89,27 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
                   scrollDirection: Axis.horizontal,
                   children: [
                     _FilterChip(
-                      label: 'Semua',
+                      label: tr('Semua'),
                       selected: _filter == _DebtFilter.all,
                       onTap: () => setState(() => _filter = _DebtFilter.all),
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     _FilterChip(
-                      label: 'Piutang',
+                      label: tr('Piutang'),
                       selected: _filter == _DebtFilter.receivable,
                       onTap: () =>
                           setState(() => _filter = _DebtFilter.receivable),
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     _FilterChip(
-                      label: 'Hutang',
+                      label: tr('Hutang'),
                       selected: _filter == _DebtFilter.payable,
                       onTap: () =>
                           setState(() => _filter = _DebtFilter.payable),
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     _FilterChip(
-                      label: 'Lunas',
+                      label: tr('Lunas'),
                       selected: _filter == _DebtFilter.settled,
                       onTap: () => setState(() => _filter = _DebtFilter.settled),
                     ),
@@ -121,8 +122,8 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
                   border: true,
                   child: AppEmptyState(
                     icon: Icons.filter_alt_off_outlined,
-                    title: 'Tidak ada data',
-                    message: 'Coba pilih filter lain.',
+                    title: tr('Tidak ada data'),
+                    message: tr('Coba pilih filter lain.'),
                     compact: true,
                   ),
                 )
@@ -213,15 +214,15 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Riwayat Pembayaran', style: Theme.of(sheetContext).textTheme.titleLarge),
+              Text(tr('Riwayat Pembayaran'), style: Theme.of(sheetContext).textTheme.titleLarge),
               const SizedBox(height: AppSpacing.xs),
               Text(item.debt.name, style: Theme.of(sheetContext).textTheme.bodyMedium),
               const SizedBox(height: AppSpacing.md),
               if (own.isEmpty)
-                const AppEmptyState(
+                AppEmptyState(
                   icon: Icons.receipt_long_outlined,
-                  title: 'Belum ada pembayaran',
-                  message: 'Pembayaran yang dicatat akan muncul di sini.',
+                  title: tr('Belum ada pembayaran'),
+                  message: tr('Pembayaran yang dicatat akan muncul di sini.'),
                   compact: true,
                 )
               else
@@ -236,7 +237,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
                           : '${formatDate(payment.date)} · ${payment.note}',
                     ),
                     trailing: IconButton(
-                      tooltip: 'Hapus pembayaran',
+                      tooltip: tr('Hapus pembayaran'),
                       icon: const Icon(Icons.delete_outline),
                       onPressed: () async {
                         await ref
@@ -256,7 +257,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
   Future<void> _deleteDebt(BuildContext context, Debt debt) async {
     final ok = await showConfirmDialog(
       context,
-      title: 'Hapus catatan?',
+      title: tr('Hapus catatan?'),
       message:
           'Catatan "${debt.name}" dan semua riwayat pembayarannya akan dihapus.',
     );
@@ -309,7 +310,7 @@ class _DebtSummaryCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text('Ringkasan', style: text.titleMedium)),
+              Expanded(child: Text(tr('Ringkasan'), style: text.titleMedium)),
               if (summary.overdueCount > 0)
                 AppPill(
                   label: '${summary.overdueCount} jatuh tempo',
@@ -331,7 +332,7 @@ class _DebtSummaryCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.md),
           Row(
             children: [
-              Text('Selisih bersih', style: text.bodySmall),
+              Text(tr('Selisih bersih'), style: text.bodySmall),
               const Spacer(),
               Text(
                 formatSignedAmount(summary.net, isIncome: summary.net >= 0),
@@ -403,7 +404,7 @@ class _DebtCard extends StatelessWidget {
                         AppPill(label: debt.kind.label, color: accent),
                         const SizedBox(width: AppSpacing.xs),
                         if (item.settled)
-                          AppPill(label: 'Lunas', color: palette.income)
+                          AppPill(label: tr('Lunas'), color: palette.income)
                         else if (item.overdue)
                           AppPill(
                             label: 'Terlambat ${item.daysOverdue} hari',
@@ -415,7 +416,7 @@ class _DebtCard extends StatelessWidget {
                 ),
               ),
               PopupMenuButton<String>(
-                tooltip: 'Opsi catatan',
+                tooltip: tr('Opsi catatan'),
                 icon: Icon(Icons.more_vert, color: palette.textSecondary),
                 onSelected: (value) {
                   if (value == 'edit') onEdit();
@@ -423,28 +424,28 @@ class _DebtCard extends StatelessWidget {
                   if (value == 'delete') onDelete?.call();
                 },
                 itemBuilder: (context) => [
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'edit',
                     child: ListTile(
                       leading: Icon(Icons.edit_outlined, size: 20),
-                      title: Text('Edit'),
+                      title: Text(tr('Edit')),
                       contentPadding: EdgeInsets.zero,
                     ),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'payments',
                     child: ListTile(
                       leading: Icon(Icons.history, size: 20),
-                      title: Text('Riwayat pembayaran'),
+                      title: Text(tr('Riwayat pembayaran')),
                       contentPadding: EdgeInsets.zero,
                     ),
                   ),
                   if (onDelete != null)
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'delete',
                       child: ListTile(
                         leading: Icon(Icons.delete_outline, size: 20),
-                        title: Text('Hapus'),
+                        title: Text(tr('Hapus')),
                         contentPadding: EdgeInsets.zero,
                       ),
                     ),
@@ -474,7 +475,7 @@ class _DebtCard extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text('Nominal awal', style: text.bodySmall),
+                  Text(tr('Nominal awal'), style: text.bodySmall),
                   const SizedBox(height: 2),
                   Text(formatMoney(item.total, item.debt.currencyCode), style: text.bodyMedium),
                 ],
@@ -517,7 +518,7 @@ class _DebtCard extends StatelessWidget {
                 onPressed: onPay,
                 style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
                 icon: const Icon(Icons.payments_outlined, size: 18),
-                label: const Text('Catat Pembayaran'),
+                label: Text(tr('Catat Pembayaran')),
               ),
             ),
           ],
@@ -676,15 +677,15 @@ class _DebtFormSheetState extends ConsumerState<_DebtFormSheet> {
               ),
               const SizedBox(height: AppSpacing.xl),
               SegmentedButton<DebtKind>(
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: DebtKind.receivable,
-                    label: Text('Piutang'),
+                    label: Text(tr('Piutang')),
                     icon: Icon(Icons.call_received, size: 18),
                   ),
                   ButtonSegment(
                     value: DebtKind.payable,
-                    label: Text('Hutang'),
+                    label: Text(tr('Hutang')),
                     icon: Icon(Icons.call_made, size: 18),
                   ),
                 ],
@@ -695,27 +696,27 @@ class _DebtFormSheetState extends ConsumerState<_DebtFormSheet> {
               const SizedBox(height: AppSpacing.xs),
               Text(_kind.explanation, style: text.bodySmall),
               const SizedBox(height: AppSpacing.lg),
-              Text('Nama / orang', style: text.labelLarge),
+              Text(tr('Nama / orang'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _nameController,
                 textCapitalization: TextCapitalization.words,
                 maxLength: 80,
                 decoration: InputDecoration(
-                  hintText: 'Contoh: Pinjaman ke Budi',
+                  hintText: tr('Contoh: Pinjaman ke Budi'),
                   errorText: _nameError,
                   counterText: '',
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Nominal', style: text.labelLarge),
+              Text(tr('Nominal'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _amountController,
                 keyboardType: TextInputType.number,
                 inputFormatters: const [RupiahInputFormatter()],
                 decoration: InputDecoration(
-                  hintText: '0',
+                  hintText: tr('0'),
                   prefixText: currencyInfo(_currencyCode).symbol,
                   errorText: _amountError,
                 ),
@@ -726,7 +727,7 @@ class _DebtFormSheetState extends ConsumerState<_DebtFormSheet> {
                 onChanged: (code) => setState(() => _currencyCode = code),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Jatuh tempo (opsional)', style: text.labelLarge),
+              Text(tr('Jatuh tempo (opsional)'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               AppCard(
                 border: true,
@@ -754,7 +755,7 @@ class _DebtFormSheetState extends ConsumerState<_DebtFormSheet> {
                     const Spacer(),
                     if (_dueDate != null)
                       IconButton(
-                        tooltip: 'Hapus jatuh tempo',
+                        tooltip: tr('Hapus jatuh tempo'),
                         visualDensity: VisualDensity.compact,
                         onPressed: () => setState(() => _dueDate = null),
                         icon: const Icon(Icons.close, size: 18),
@@ -763,7 +764,7 @@ class _DebtFormSheetState extends ConsumerState<_DebtFormSheet> {
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Catatan (opsional)', style: text.labelLarge),
+              Text(tr('Catatan (opsional)'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _noteController,
@@ -869,7 +870,7 @@ class _PaymentFormSheetState extends ConsumerState<_PaymentFormSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Catat Pembayaran', style: text.titleLarge),
+              Text(tr('Catat Pembayaran'), style: text.titleLarge),
               const SizedBox(height: AppSpacing.xs),
               Text(
                 '${widget.progress.debt.name} · sisa '
@@ -877,7 +878,7 @@ class _PaymentFormSheetState extends ConsumerState<_PaymentFormSheet> {
                 style: text.bodyMedium,
               ),
               const SizedBox(height: AppSpacing.xl),
-              Text('Nominal', style: text.labelLarge),
+              Text(tr('Nominal'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _amountController,
@@ -885,7 +886,7 @@ class _PaymentFormSheetState extends ConsumerState<_PaymentFormSheet> {
                 keyboardType: TextInputType.number,
                 inputFormatters: const [RupiahInputFormatter()],
                 decoration: InputDecoration(
-                  hintText: '0',
+                  hintText: tr('0'),
                   prefixText: currencyInfo(widget.progress.debt.currencyCode).symbol,
                   errorText: _amountError,
                 ),
@@ -918,7 +919,7 @@ class _PaymentFormSheetState extends ConsumerState<_PaymentFormSheet> {
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Catatan (opsional)', style: text.labelLarge),
+              Text(tr('Catatan (opsional)'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _noteController,

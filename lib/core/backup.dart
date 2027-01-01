@@ -117,6 +117,7 @@ class BackupService {
   Future<bool> restoreData(Map<String, dynamic> data) async {
     final version = data['version'];
     if (version != 1 && version != backupVersion) return false;
+    try {
 
     List<dynamic> list(String key) =>
         data[key] is List ? data[key] as List : const [];
@@ -367,6 +368,9 @@ class BackupService {
             );
       }
     });
-    return true;
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 }

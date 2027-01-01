@@ -6,6 +6,7 @@ import '../../app/theme/app_theme.dart';
 import '../../core/calculators.dart';
 import '../../core/format.dart';
 import '../../widgets/app_widgets.dart';
+import '../../core/localization.dart';
 
 /// Tab pengganti Pengaturan: kumpulan kalkulator keuangan sederhana.
 class CalculatorsScreen extends StatelessWidget {
@@ -14,7 +15,7 @@ class CalculatorsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Kalkulator')),
+      appBar: AppBar(title: Text(tr('Kalkulator'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.page,
@@ -25,21 +26,42 @@ class CalculatorsScreen extends StatelessWidget {
         children: const [
           _IntroCard(),
           SizedBox(height: AppSpacing.xl),
-          _CompoundCard(),
-          SizedBox(height: AppSpacing.lg),
-          _WasteCard(),
-          SizedBox(height: AppSpacing.lg),
-          _SubscriptionCard(),
-          SizedBox(height: AppSpacing.lg),
-          _SalaryCard(),
-          SizedBox(height: AppSpacing.lg),
-          _SmokingCard(),
-          SizedBox(height: AppSpacing.lg),
-          _SnackCard(),
-          SizedBox(height: AppSpacing.lg),
-          _SplitBillCard(),
+          _CalculatorGrid(),
         ],
       ),
+    );
+  }
+}
+
+/// Calculator cards arranged two per row.
+class _CalculatorGrid extends StatelessWidget {
+  const _CalculatorGrid();
+
+  static const _cards = <Widget>[
+    _CompoundCard(),
+    _WasteCard(),
+    _SubscriptionCard(),
+    _SalaryCard(),
+    _SmokingCard(),
+    _SnackCard(),
+    _SplitBillCard(),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = AppSpacing.md;
+        final width = ((constraints.maxWidth - gap) / 2).floorToDouble();
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final card in _cards)
+              SizedBox(width: width, child: card),
+          ],
+        );
+      },
     );
   }
 }
@@ -61,7 +83,7 @@ class _IntroCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Hitung cepat', style: text.titleMedium),
+                Text(tr('Hitung cepat'), style: text.titleMedium),
                 const SizedBox(height: 2),
                 Text(
                   'Isi kolomnya, hasil langsung muncul. Angka hanya perkiraan, '
@@ -114,29 +136,29 @@ class _CompoundCardState extends State<_CompoundCard> {
     final paid = principal + monthly * (years < 1 ? 12 : years * 12);
 
     return _CalcCard(
-      title: 'Bunga Majemuk',
-      subtitle: 'Lihat hasil tabungan yang berbunga tiap bulan.',
+      title: tr('Bunga Majemuk'),
+      subtitle: tr('Lihat hasil tabungan yang berbunga tiap bulan.'),
       icon: Icons.trending_up,
       color: context.palette.income,
       children: [
         _MoneyField(
           controller: _principal,
-          label: 'Modal awal',
+          label: tr('Modal awal'),
           onChanged: _refresh,
         ),
         _MoneyField(
           controller: _monthly,
-          label: 'Setoran per bulan',
+          label: tr('Setoran per bulan'),
           onChanged: _refresh,
         ),
         _PercentField(
           controller: _rate,
-          label: 'Bunga per tahun (%)',
+          label: tr('Bunga per tahun (%)'),
           onChanged: _refresh,
         ),
         _NumberField(
           controller: _years,
-          label: 'Lama (tahun)',
+          label: tr('Lama (tahun)'),
           onChanged: _refresh,
         ),
         _ResultBox(
@@ -192,24 +214,24 @@ class _WasteCardState extends State<_WasteCard> {
     );
 
     return _CalcCard(
-      title: 'Pemborosan Uang',
-      subtitle: 'Uang kecil tiap hari kalau dikumpulkan jadi berapa.',
+      title: tr('Pemborosan Uang'),
+      subtitle: tr('Uang kecil tiap hari kalau dikumpulkan jadi berapa.'),
       icon: Icons.local_fire_department_outlined,
       color: context.palette.expense,
       children: [
         _MoneyField(
           controller: _daily,
-          label: 'Boros per hari',
+          label: tr('Boros per hari'),
           onChanged: _refresh,
         ),
         _NumberField(
           controller: _years,
-          label: 'Lama (tahun)',
+          label: tr('Lama (tahun)'),
           onChanged: _refresh,
         ),
         _PercentField(
           controller: _rate,
-          label: 'Bunga investasi per tahun (%)',
+          label: tr('Bunga investasi per tahun (%)'),
           onChanged: _refresh,
         ),
         _ResultBox(
@@ -260,24 +282,24 @@ class _SubscriptionCardState extends State<_SubscriptionCard> {
     final total = yearly * (years < 1 ? 1 : years);
 
     return _CalcCard(
-      title: 'Langganan',
-      subtitle: 'Total biaya langganan aplikasi atau layanan.',
+      title: tr('Langganan'),
+      subtitle: tr('Total biaya langganan aplikasi atau layanan.'),
       icon: Icons.subscriptions_outlined,
       color: context.palette.warning,
       children: [
         _MoneyField(
           controller: _price,
-          label: 'Harga per langganan (per bulan)',
+          label: tr('Harga per langganan (per bulan)'),
           onChanged: _refresh,
         ),
         _NumberField(
           controller: _count,
-          label: 'Jumlah langganan',
+          label: tr('Jumlah langganan'),
           onChanged: _refresh,
         ),
         _NumberField(
           controller: _years,
-          label: 'Lama (tahun)',
+          label: tr('Lama (tahun)'),
           onChanged: _refresh,
         ),
         _ResultBox(
@@ -324,24 +346,24 @@ class _SalaryCardState extends State<_SalaryCard> {
     final ratio = net == 0 ? 0 : (left / net * 100).round();
 
     return _CalcCard(
-      title: 'Gaji',
-      subtitle: 'Gaji bersih dan sisa setelah biaya hidup.',
+      title: tr('Gaji'),
+      subtitle: tr('Gaji bersih dan sisa setelah biaya hidup.'),
       icon: Icons.payments_outlined,
       color: context.palette.primary,
       children: [
         _MoneyField(
           controller: _gross,
-          label: 'Gaji kotor per bulan',
+          label: tr('Gaji kotor per bulan'),
           onChanged: _refresh,
         ),
         _MoneyField(
           controller: _deduction,
-          label: 'Potongan (pajak, BPJS, dll)',
+          label: tr('Potongan (pajak, BPJS, dll)'),
           onChanged: _refresh,
         ),
         _MoneyField(
           controller: _living,
-          label: 'Biaya hidup per bulan',
+          label: tr('Biaya hidup per bulan'),
           onChanged: _refresh,
         ),
         _ResultBox(
@@ -394,24 +416,24 @@ class _SmokingCardState extends State<_SmokingCard> {
     final total = yearly * (years < 1 ? 1 : years);
 
     return _CalcCard(
-      title: 'Rokok',
-      subtitle: 'Uang rokok kalau dihitung setahun.',
+      title: tr('Rokok'),
+      subtitle: tr('Uang rokok kalau dihitung setahun.'),
       icon: Icons.smoking_rooms_outlined,
       color: context.palette.error,
       children: [
         _MoneyField(
           controller: _price,
-          label: 'Harga per bungkus',
+          label: tr('Harga per bungkus'),
           onChanged: _refresh,
         ),
         _NumberField(
           controller: _packs,
-          label: 'Bungkus per hari',
+          label: tr('Bungkus per hari'),
           onChanged: _refresh,
         ),
         _NumberField(
           controller: _years,
-          label: 'Lama (tahun)',
+          label: tr('Lama (tahun)'),
           onChanged: _refresh,
         ),
         _ResultBox(
@@ -459,24 +481,24 @@ class _SnackCardState extends State<_SnackCard> {
     final total = yearly * (years < 1 ? 1 : years);
 
     return _CalcCard(
-      title: 'Jajan',
-      subtitle: 'Total uang jajan dalam sebulan dan setahun.',
+      title: tr('Jajan'),
+      subtitle: tr('Total uang jajan dalam sebulan dan setahun.'),
       icon: Icons.local_cafe_outlined,
       color: context.palette.warning,
       children: [
         _MoneyField(
           controller: _daily,
-          label: 'Jajan per hari',
+          label: tr('Jajan per hari'),
           onChanged: _refresh,
         ),
         _NumberField(
           controller: _days,
-          label: 'Hari jajan per bulan',
+          label: tr('Hari jajan per bulan'),
           onChanged: _refresh,
         ),
         _NumberField(
           controller: _years,
-          label: 'Lama (tahun)',
+          label: tr('Lama (tahun)'),
           onChanged: _refresh,
         ),
         _ResultBox(
@@ -527,24 +549,24 @@ class _SplitBillCardState extends State<_SplitBillCard> {
     );
 
     return _CalcCard(
-      title: 'Split Bill',
-      subtitle: 'Bagi tagihan rata ke semua orang.',
+      title: tr('Split Bill'),
+      subtitle: tr('Bagi tagihan rata ke semua orang.'),
       icon: Icons.groups_outlined,
       color: context.palette.primary,
       children: [
         _MoneyField(
           controller: _total,
-          label: 'Total tagihan',
+          label: tr('Total tagihan'),
           onChanged: _refresh,
         ),
         _NumberField(
           controller: _people,
-          label: 'Jumlah orang',
+          label: tr('Jumlah orang'),
           onChanged: _refresh,
         ),
         _PercentField(
           controller: _tax,
-          label: 'Pajak & layanan (%)',
+          label: tr('Pajak & layanan (%)'),
           onChanged: _refresh,
         ),
         _ResultBox(

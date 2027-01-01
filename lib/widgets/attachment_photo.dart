@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app/theme/app_colors.dart';
 import '../app/theme/app_theme.dart';
 import '../core/attachments.dart';
+import '../core/localization.dart';
 
 /// Shows a saved receipt photo from either a local file path or a web data
 /// URI. Tapping the photo opens a full-screen zoom viewer.
@@ -42,7 +43,7 @@ class AttachmentPhoto extends StatelessWidget {
           Icon(Icons.broken_image_outlined, color: palette.textSecondary),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
-            child: Text('Gambar lampiran tidak dapat dibuka.', style: text.bodySmall),
+            child: Text(tr('Gambar lampiran tidak dapat dibuka.'), style: text.bodySmall),
           ),
         ],
       ),
@@ -101,7 +102,7 @@ class AttachmentPhoto extends StatelessWidget {
               child: Align(
                 alignment: Alignment.topRight,
                 child: IconButton(
-                  tooltip: 'Tutup',
+                  tooltip: tr('Tutup'),
                   onPressed: () => Navigator.of(dialogContext).pop(),
                   style: IconButton.styleFrom(
                     backgroundColor: Colors.black54,

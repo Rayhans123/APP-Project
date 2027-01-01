@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'providers.dart';
@@ -10,7 +12,37 @@ import 'secret_hash.dart';
 
 /// PIN gate for the app. Only a salted PBKDF2 hash is stored, never the PIN.
 class AppLock {
-  AppLock(this._prefs);
+  AppLock(this._prefs, {FlutterSecureStorage? storage})
+    : _storage = storage ?? const FlutterSecureStorage();
+
+  final FlutterSecureStorage _storage;
+  final Map<String, String> _secureCache = {};
+
+  Future<void> init() async {
+    final value = await _storage.read(key: _pinKey);
+    if (value != null && value.isNotEmpty) {
+      _secureCache[_pinKey] = value;
+    } else {
+      final legacy = _prefs.getString(_pinKey);
+      if (legacy != null && legacy.isNotEmpty) {
+        _secureCache[_pinKey] = legacy;
+        await _storage.write(key: _pinKey, value: legacy);
+        await _prefs.remove(_pinKey);
+      }
+    }
+  }
+
+  String? _secure(String key) => _secureCache[key];
+
+  Future<void> _setSecure(String key, String? value) async {
+    if (value == null || value.isEmpty) {
+      _secureCache.remove(key);
+      await _storage.delete(key: key);
+    } else {
+      _secureCache[key] = value;
+      await _storage.write(key: key, value: value);
+    }
+  }
 
   static const _pinKey = 'app_lock_pin';
   static const _biometricKey = 'app_lock_biometric';
@@ -23,7 +55,7 @@ class AppLock {
 
   final SharedPreferences _prefs;
 
-  bool get isEnabled => (_prefs.getString(_pinKey) ?? '').isNotEmpty;
+  bool get isEnabled => (_secure(_pinKey) ?? '').isNotEmpty;
 
   /// True when the user turned on biometric unlock. It only applies while a
   /// PIN is also set, so the PIN always works as a fallback.
@@ -81,12 +113,12 @@ class AppLock {
       sha256.convert(utf8.encode('keuangan:$pin')).toString();
 
   Future<void> setPin(String pin) async {
-    await _prefs.setString(_pinKey, await SecretHash.create(pin));
+    await _setSecure(_pinKey, await SecretHash.create(pin));
     await _clearFailures();
   }
 
   Future<void> disable() async {
-    await _prefs.remove(_pinKey);
+    await _setSecure(_pinKey, null);
     await _prefs.remove(_biometricKey);
     await _clearFailures();
   }
@@ -108,22 +140,22 @@ class AppLock {
     await _prefs.remove(_lockUntilKey);
   }
 
-  void _recordFailure() {
+  Future<void> _recordFailure() async {
     final count = (_prefs.getInt(_failKey) ?? 0) + 1;
     if (count >= maxAttempts) {
-      _prefs.setInt(_failKey, 0);
-      _prefs.setInt(
+      await _prefs.setInt(_failKey, 0);
+      await _prefs.setInt(
         _lockUntilKey,
         DateTime.now().add(lockDuration).millisecondsSinceEpoch,
       );
     } else {
-      _prefs.setInt(_failKey, count);
+      await _prefs.setInt(_failKey, count);
     }
   }
 
   bool verify(String pin) {
     if (retryAfter > Duration.zero) return false;
-    final stored = _prefs.getString(_pinKey) ?? '';
+    final stored = _secure(_pinKey) ?? '';
     if (stored.isEmpty) return false;
     final isPbkdf2 = stored.startsWith('pbkdf2\$');
     final ok = isPbkdf2
@@ -133,11 +165,15 @@ class AppLock {
       _clearFailures();
       if (!isPbkdf2) {
         // Upgrade old unsalted hash after a successful unlock.
-        SecretHash.create(pin).then((value) => _prefs.setString(_pinKey, value));
+        SecretHash.create(pin)
+            .then((value) => _setSecure(_pinKey, value))
+            .catchError((Object error) {
+              // Ignore upgrade failures; the legacy hash still verifies.
+            });
       }
       return true;
     }
-    _recordFailure();
+    unawaited(_recordFailure());
     return false;
   }
 }

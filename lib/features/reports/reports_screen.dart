@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../app/responsive.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/format.dart';
@@ -12,7 +11,9 @@ import '../../core/reports.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/cash_flow_chart.dart';
 import '../../widgets/motion_widgets.dart';
+import '../../widgets/period_picker.dart';
 import 'report_export_actions.dart';
+import '../../core/localization.dart';
 
 class ReportsScreen extends ConsumerStatefulWidget {
   const ReportsScreen({super.key});
@@ -44,47 +45,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   /// Lets the user jump straight to a date, month, or year depending on the
   /// active report period.
   Future<void> _pickAnchor() async {
-    final now = DateTime.now();
-    switch (_period) {
-      case ReportPeriod.daily:
-      case ReportPeriod.weekly:
-        final picked = await showDatePicker(
-          context: context,
-          initialDate: _anchor.isAfter(now) ? now : _anchor,
-          firstDate: DateTime(2000),
-          lastDate: DateTime(now.year, now.month, now.day),
-          helpText: 'Pilih tanggal laporan',
-        );
-        if (picked == null || !mounted) return;
-        setState(() => _anchor = picked);
-      case ReportPeriod.monthly:
-        final picked = await showModalBottomSheet<DateTime>(
-          context: context,
-          showDragHandle: true,
-          isScrollControlled: true,
-          constraints: context.sheetConstraints,
-          builder: (_) => _MonthYearPicker(
-            initial: _anchor,
-            lastYear: now.year,
-            lastMonth: now.month,
-          ),
-        );
-        if (picked == null || !mounted) return;
-        setState(() => _anchor = picked);
-      case ReportPeriod.yearly:
-        final picked = await showModalBottomSheet<int>(
-          context: context,
-          showDragHandle: true,
-          isScrollControlled: true,
-          constraints: context.sheetConstraints,
-          builder: (_) => _YearPicker(
-            initialYear: _anchor.year,
-            lastYear: now.year,
-          ),
-        );
-        if (picked == null || !mounted) return;
-        setState(() => _anchor = DateTime(picked, 1, 1));
-    }
+    final picked = await pickReportAnchor(context, _period, _anchor);
+    if (picked == null || !mounted) return;
+    setState(() => _anchor = picked);
   }
 
   @override
@@ -98,7 +61,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final transactions = ref.watch(transactionsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Laporan')),
+      appBar: AppBar(title: Text(tr('Laporan'))),
       body: SafeArea(
         child: transactions.when(
           loading: () => const AppLoading(),
@@ -135,7 +98,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xxl),
-                const SectionHeader(title: 'Ringkasan'),
+                SectionHeader(title: tr('Ringkasan')),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -147,32 +110,31 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 const SizedBox(height: AppSpacing.md),
                 _SummaryCard(report: report),
                 const SizedBox(height: AppSpacing.xxl),
-                const SectionHeader(title: 'Perbandingan Periode'),
+                SectionHeader(title: tr('Perbandingan Periode')),
                 _ComparisonCard(report: report),
                 const SizedBox(height: AppSpacing.md),
                 _CategoryComparisonCard(report: report),
                 const SizedBox(height: AppSpacing.xxl),
-                const SectionHeader(title: 'Tren Pemasukan & Pengeluaran'),
+                SectionHeader(title: tr('Tren Pemasukan & Pengeluaran')),
                 _TrendCard(report: report),
                 const SizedBox(height: AppSpacing.xxl),
-                const SectionHeader(title: 'Tren Pengeluaran per Kategori'),
+                SectionHeader(title: tr('Tren Pengeluaran per Kategori')),
                 _CategoryTrendCard(report: report),
                 const SizedBox(height: AppSpacing.xxl),
-                const SectionHeader(title: 'Distribusi Pengeluaran'),
+                SectionHeader(title: tr('Distribusi Pengeluaran')),
                 _DistributionCard(report: report),
                 const SizedBox(height: AppSpacing.md),
                 _CategoryDetailCard(report: report),
                 const SizedBox(height: AppSpacing.xxl),
-                const SectionHeader(title: 'Perencanaan'),
+                SectionHeader(title: tr('Perencanaan')),
                 AppCard(
                   padding: EdgeInsets.zero,
                   child: Column(
                     children: [
                       ListTile(
                         leading: const Icon(Icons.savings_outlined),
-                        title: const Text('Anggaran'),
-                        subtitle: const Text(
-                          'Pantau batas pengeluaran per kategori',
+                        title: Text(tr('Anggaran')),
+                        subtitle: Text(tr('Pantau batas pengeluaran per kategori'),
                         ),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => context.push('/budgets'),
@@ -180,9 +142,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       const Divider(),
                       ListTile(
                         leading: const Icon(Icons.flag_outlined),
-                        title: const Text('Target Tabungan'),
-                        subtitle: const Text(
-                          'Pantau progres dana yang dikumpulkan',
+                        title: Text(tr('Target Tabungan')),
+                        subtitle: Text(tr('Pantau progres dana yang dikumpulkan'),
                         ),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => context.push('/savings-goals'),
@@ -190,9 +151,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       const Divider(),
                       ListTile(
                         leading: const Icon(Icons.repeat),
-                        title: const Text('Transaksi Berulang'),
-                        subtitle: const Text(
-                          'Buat ulang transaksi rutin sesuai jadwal',
+                        title: Text(tr('Transaksi Berulang')),
+                        subtitle: Text(tr('Buat ulang transaksi rutin sesuai jadwal'),
                         ),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => context.push('/recurring'),
@@ -200,9 +160,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       const Divider(),
                       ListTile(
                         leading: const Icon(Icons.query_stats),
-                        title: const Text('Perkiraan Keuangan'),
-                        subtitle: const Text(
-                          'Estimasi saldo beberapa bulan ke depan',
+                        title: Text(tr('Perkiraan Keuangan')),
+                        subtitle: Text(
+                          tr('Estimasi saldo beberapa bulan ke depan'),
                         ),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => context.push('/forecast'),
@@ -251,7 +211,7 @@ class _ReportToolbar extends StatelessWidget {
           children: [
             Flexible(
               child: PopupMenuButton<ReportPeriod>(
-                tooltip: 'Pilih periode laporan',
+                tooltip: tr('Pilih periode laporan'),
                 color: palette.surfaceElevated,
                 onSelected: onSelectPeriod,
                 itemBuilder: (context) => [
@@ -301,18 +261,18 @@ class _ReportToolbar extends StatelessWidget {
             ),
             const SizedBox(width: AppSpacing.sm),
             PopupMenuButton<String>(
-              tooltip: 'Ekspor laporan',
+              tooltip: tr('Ekspor laporan'),
               color: palette.surfaceElevated,
               onSelected: (value) {
                 if (value == 'pdf') onExportPdf();
                 if (value == 'csv') onExportCsv();
               },
-              itemBuilder: (context) => const [
+              itemBuilder: (context) => [
                 PopupMenuItem(
                   value: 'pdf',
                   child: ListTile(
                     leading: Icon(Icons.picture_as_pdf_outlined, size: 20),
-                    title: Text('Ekspor PDF'),
+                    title: Text(tr('Ekspor PDF')),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
@@ -320,7 +280,7 @@ class _ReportToolbar extends StatelessWidget {
                   value: 'csv',
                   child: ListTile(
                     leading: Icon(Icons.table_view_outlined, size: 20),
-                    title: Text('Ekspor CSV'),
+                    title: Text(tr('Ekspor CSV')),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
@@ -339,8 +299,7 @@ class _ReportToolbar extends StatelessWidget {
                   children: [
                     Icon(Icons.ios_share, size: 16, color: palette.primary),
                     const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      'Ekspor',
+                    Text(tr('Ekspor'),
                       style: text.labelLarge?.copyWith(color: palette.primary),
                     ),
                   ],
@@ -354,13 +313,13 @@ class _ReportToolbar extends StatelessWidget {
           children: [
             IconButton(
               onPressed: onPrevious,
-              tooltip: 'Periode sebelumnya',
+              tooltip: tr('Periode sebelumnya'),
               visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.chevron_left),
             ),
             Expanded(
               child: Tooltip(
-                message: 'Pilih tanggal, bulan, atau tahun laporan',
+                message: tr('Pilih tanggal, bulan, atau tahun laporan'),
                 child: Semantics(
                   button: true,
                   label: 'Periode laporan: $rangeLabel. Ketuk untuk memilih tanggal',
@@ -408,7 +367,7 @@ class _ReportToolbar extends StatelessWidget {
             ),
             IconButton(
               onPressed: onNext,
-              tooltip: 'Periode berikutnya',
+              tooltip: tr('Periode berikutnya'),
               visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.chevron_right),
             ),
@@ -416,235 +375,14 @@ class _ReportToolbar extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
-          'Ketuk tanggal untuk memilih hari, bulan, atau tahun. Berkas ekspor '
-          'mengikuti periode dan filter yang dipilih; transfer antar-dompet '
-          'tidak dihitung sebagai pemasukan atau pengeluaran.',
+          tr(
+            'Ketuk tanggal untuk memilih hari, bulan, atau tahun. Berkas ekspor '
+            'mengikuti periode dan filter yang dipilih; transfer antar-dompet '
+            'tidak dihitung sebagai pemasukan atau pengeluaran.',
+          ),
           style: text.bodySmall?.copyWith(color: palette.textDisabled),
         ),
       ],
-    );
-  }
-}
-
-class _MonthYearPicker extends StatefulWidget {
-  const _MonthYearPicker({
-    required this.initial,
-    required this.lastYear,
-    required this.lastMonth,
-  });
-
-  final DateTime initial;
-  final int lastYear;
-  final int lastMonth;
-
-  @override
-  State<_MonthYearPicker> createState() => _MonthYearPickerState();
-}
-
-class _MonthYearPickerState extends State<_MonthYearPicker> {
-  static const _months = [
-    'Januari',
-    'Februari',
-    'Maret',
-    'April',
-    'Mei',
-    'Juni',
-    'Juli',
-    'Agustus',
-    'September',
-    'Oktober',
-    'November',
-    'Desember',
-  ];
-
-  late int _year = widget.initial.year.clamp(2000, widget.lastYear);
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final text = Theme.of(context).textTheme;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.page,
-          AppSpacing.xs,
-          AppSpacing.page,
-          AppSpacing.xl,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Pilih Bulan Laporan', style: text.titleLarge),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                IconButton(
-                  onPressed: _year > 2000
-                      ? () => setState(() => _year -= 1)
-                      : null,
-                  tooltip: 'Tahun sebelumnya',
-                  icon: const Icon(Icons.chevron_left),
-                ),
-                SizedBox(
-                  width: 84,
-                  child: Text(
-                    '$_year',
-                    textAlign: TextAlign.center,
-                    style: text.titleLarge,
-                  ),
-                ),
-                IconButton(
-                  onPressed: _year < widget.lastYear
-                      ? () => setState(() => _year += 1)
-                      : null,
-                  tooltip: 'Tahun berikutnya',
-                  icon: const Icon(Icons.chevron_right),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            GridView.count(
-              crossAxisCount: 3,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              childAspectRatio: 2.5,
-              mainAxisSpacing: AppSpacing.sm,
-              crossAxisSpacing: AppSpacing.sm,
-              children: [
-                for (var i = 0; i < _months.length; i++)
-                  _PickerTile(
-                    label: _months[i],
-                    selected:
-                        _year == widget.initial.year &&
-                        i + 1 == widget.initial.month,
-                    enabled: !(_year == widget.lastYear &&
-                        i + 1 > widget.lastMonth),
-                    onTap: () => Navigator.of(
-                      context,
-                    ).pop(DateTime(_year, i + 1, 1)),
-                  ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Bulan setelah ${_months[widget.lastMonth - 1]} ${widget.lastYear} '
-              'belum memiliki data.',
-              style: text.bodySmall?.copyWith(color: palette.textDisabled),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _YearPicker extends StatelessWidget {
-  const _YearPicker({required this.initialYear, required this.lastYear});
-
-  final int initialYear;
-  final int lastYear;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final years = [for (var year = lastYear; year >= 2000; year--) year];
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.page,
-          AppSpacing.xs,
-          AppSpacing.page,
-          AppSpacing.xl,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Pilih Tahun Laporan', style: text.titleLarge),
-            const SizedBox(height: AppSpacing.md),
-            SizedBox(
-              height: 320,
-              child: SingleChildScrollView(
-                child: Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.sm,
-                  children: [
-                    for (final year in years)
-                      SizedBox(
-                        width: 88,
-                        child: _PickerTile(
-                          label: '$year',
-                          selected: year == initialYear,
-                          enabled: true,
-                          onTap: () => Navigator.of(context).pop(year),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PickerTile extends StatelessWidget {
-  const _PickerTile({
-    required this.label,
-    required this.selected,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final text = Theme.of(context).textTheme;
-    return Material(
-      color: selected
-          ? palette.primary.withValues(alpha: 0.16)
-          : palette.surfaceElevated,
-      borderRadius: BorderRadius.circular(AppRadius.input),
-      child: InkWell(
-        onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(AppRadius.input),
-        child: Container(
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.xs,
-            vertical: AppSpacing.sm,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.input),
-            border: Border.all(
-              color: selected ? palette.primary : palette.border,
-            ),
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: text.bodyMedium?.copyWith(
-              color: !enabled
-                  ? palette.textDisabled
-                  : selected
-                  ? palette.primary
-                  : palette.textPrimary,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -669,7 +407,7 @@ class _NetCashCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text('Arus Kas Bersih', style: text.bodySmall)),
+              Expanded(child: Text(tr('Arus Kas Bersih'), style: text.bodySmall)),
               IdentityAvatar(
                 icon: positive ? Icons.trending_up : Icons.trending_down,
                 color: positive ? palette.income : palette.expense,
@@ -698,8 +436,7 @@ class _NetCashCard extends StatelessWidget {
               icon: delta.positive ? Icons.arrow_upward : Icons.arrow_downward,
             )
           else
-            Text(
-              'Belum ada pembanding',
+            Text(tr('Belum ada pembanding'),
               style: text.bodySmall?.copyWith(color: palette.textDisabled),
             ),
         ],
@@ -732,7 +469,7 @@ class _SavingsRatioCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text('Rasio Tabungan', style: text.bodySmall)),
+              Expanded(child: Text(tr('Rasio Tabungan'), style: text.bodySmall)),
               IdentityAvatar(
                 icon: Icons.savings_outlined,
                 color: palette.primary,
@@ -776,7 +513,7 @@ class _DeltaLabel {
     if (previous == 0) return null;
     final ratio = (current - previous) / previous * 100;
     if (ratio.round() == 0) {
-      return const _DeltaLabel(label: 'Tetap', positive: true);
+      return _DeltaLabel(label: tr('Tetap'), positive: true);
     }
     return _DeltaLabel(
       label: '${ratio.abs().round()}% vs lalu',
@@ -801,7 +538,7 @@ class _SummaryCard extends StatelessWidget {
           _SummaryRow(
             icon: Icons.south_west,
             color: palette.income,
-            label: 'Total pemasukan',
+            label: tr('Total pemasukan'),
             amount: report.income,
             amountColor: palette.income,
           ),
@@ -809,7 +546,7 @@ class _SummaryCard extends StatelessWidget {
           _SummaryRow(
             icon: Icons.north_east,
             color: palette.expense,
-            label: 'Total pengeluaran',
+            label: tr('Total pengeluaran'),
             amount: report.expense,
             amountColor: palette.expense,
           ),
@@ -817,7 +554,7 @@ class _SummaryCard extends StatelessWidget {
           _SummaryRow(
             icon: Icons.account_balance_wallet_outlined,
             color: palette.primary,
-            label: 'Arus kas bersih',
+            label: tr('Arus kas bersih'),
             amount: report.net,
             amountColor: report.net < 0 ? palette.error : palette.primary,
             emphasize: true,
@@ -930,14 +667,14 @@ class _ComparisonCard extends StatelessWidget {
       child: Column(
         children: [
           _ComparisonRow(
-            label: 'Pemasukan',
+            label: tr('Pemasukan'),
             current: report.income,
             previous: report.previousIncome,
             increaseIsGood: true,
           ),
           const SizedBox(height: AppSpacing.lg),
           _ComparisonRow(
-            label: 'Pengeluaran',
+            label: tr('Pengeluaran'),
             current: report.expense,
             previous: report.previousExpense,
             increaseIsGood: false,
@@ -948,8 +685,7 @@ class _ComparisonCard extends StatelessWidget {
               Icon(Icons.info_outline, size: 14, color: palette.textDisabled),
               const SizedBox(width: AppSpacing.xs),
               Expanded(
-                child: Text(
-                  'Dibandingkan dengan periode sebelumnya.',
+                child: Text(tr('Dibandingkan dengan periode sebelumnya.'),
                   style: text.bodySmall?.copyWith(color: palette.textDisabled),
                 ),
               ),
@@ -990,8 +726,7 @@ class _CategoryComparisonCard extends StatelessWidget {
     if (rows.isEmpty) {
       return AppCard(
         border: true,
-        child: Text(
-          'Belum ada pengeluaran untuk dibandingkan.',
+        child: Text(tr('Belum ada pengeluaran untuk dibandingkan.'),
           style: text.bodyMedium,
         ),
       );
@@ -1062,15 +797,15 @@ class _CategoryDelta extends StatelessWidget {
     final text = Theme.of(context).textTheme;
 
     if (previous == 0 && current == 0) {
-      return Text('—', style: text.bodySmall);
+      return Text(tr('—'), style: text.bodySmall);
     }
     if (previous == 0) {
-      return AppPill(label: 'Baru', color: palette.warning);
+      return AppPill(label: tr('Baru'), color: palette.warning);
     }
 
     final ratio = (current - previous) / previous;
     if (ratio == 0) {
-      return Text('Tetap', style: text.bodySmall);
+      return Text(tr('Tetap'), style: text.bodySmall);
     }
     // More spending is bad news, less spending is good news.
     final up = ratio > 0;
@@ -1181,20 +916,108 @@ class _TrendCard extends StatelessWidget {
         border: true,
         child: AppEmptyState(
           icon: Icons.bar_chart,
-          title: 'Belum ada data grafik',
-          message: 'Grafik muncul setelah ada pemasukan atau pengeluaran pada periode ini atau sebelumnya.',
+          title: tr('Belum ada data grafik'),
+          message: tr('Grafik muncul setelah ada pemasukan atau pengeluaran pada periode ini atau sebelumnya.'),
           compact: true,
         ),
       );
     }
 
+    final income = report.trend.fold<int>(0, (sum, s) => sum + s.income);
+    final expense = report.trend.fold<int>(0, (sum, s) => sum + s.expense);
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _TrendTotalBox(
+                  label: tr('Pemasukan'),
+                  amount: income,
+                  color: context.palette.income,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: _TrendTotalBox(
+                  label: tr('Pengeluaran'),
+                  amount: expense,
+                  color: context.palette.expense,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
           const CashFlowLegend(),
           const SizedBox(height: AppSpacing.lg),
           CashFlowBarChart(slices: report.trend, height: 200),
+        ],
+      ),
+    );
+  }
+}
+
+/// One side-by-side total above the trend chart.
+class _TrendTotalBox extends StatelessWidget {
+  const _TrendTotalBox({
+    required this.label,
+    required this.amount,
+    required this.color,
+  });
+
+  final String label;
+  final int amount;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final text = Theme.of(context).textTheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: palette.surfaceElevated,
+        borderRadius: BorderRadius.circular(AppRadius.input),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.bodySmall,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              formatRupiah(amount),
+              style: text.titleMedium?.copyWith(
+                color: color,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -1216,8 +1039,8 @@ class _DistributionCard extends StatelessWidget {
         border: true,
         child: AppEmptyState(
           icon: Icons.pie_chart_outline,
-          title: 'Belum ada pengeluaran',
-          message: 'Distribusi kategori muncul setelah ada pengeluaran.',
+          title: tr('Belum ada pengeluaran'),
+          message: tr('Distribusi kategori muncul setelah ada pengeluaran.'),
           compact: true,
         ),
       );
@@ -1233,8 +1056,7 @@ class _DistributionCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  'TOTAL PENGELUARAN',
+                child: Text(tr('TOTAL PENGELUARAN'),
                   style: text.labelSmall?.copyWith(
                     letterSpacing: 0.8,
                     fontWeight: FontWeight.w600,
@@ -1254,7 +1076,7 @@ class _DistributionCard extends StatelessWidget {
               alignment: Alignment.center,
               children: [
                 Semantics(
-                  label: 'Grafik donat komposisi pengeluaran per kategori',
+                  label: tr('Grafik donat komposisi pengeluaran per kategori'),
                   child: RepaintBoundary(
                     child: PieChart(
                       PieChartData(
@@ -1279,7 +1101,7 @@ class _DistributionCard extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('Nominal', style: text.bodySmall),
+                      Text(tr('Nominal'), style: text.bodySmall),
                       const SizedBox(height: 2),
                       FittedBox(
                         fit: BoxFit.scaleDown,
@@ -1407,9 +1229,9 @@ class _CategoryDetailCard extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: Text('Rincian Pengeluaran', style: text.titleMedium),
+                  child: Text(tr('Rincian Pengeluaran'), style: text.titleMedium),
                 ),
-                Text('Urut terbesar', style: text.bodySmall),
+                Text(tr('Urut terbesar'), style: text.bodySmall),
               ],
             ),
           ),
@@ -1475,8 +1297,8 @@ class _CategoryTrendCard extends StatelessWidget {
         border: true,
         child: AppEmptyState(
           icon: Icons.show_chart,
-          title: 'Belum ada data',
-          message: 'Tren per kategori muncul setelah ada pengeluaran.',
+          title: tr('Belum ada data'),
+          message: tr('Tren per kategori muncul setelah ada pengeluaran.'),
           compact: true,
         ),
       );

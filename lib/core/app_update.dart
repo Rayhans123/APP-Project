@@ -16,9 +16,9 @@ import 'url_opener.dart';
 const String appBrandName = 'Finora';
 const String appVersion = String.fromEnvironment(
   'APP_VERSION',
-  defaultValue: '1.1.0',
+  defaultValue: '1.2.0',
 );
-const int appBuild = int.fromEnvironment('APP_BUILD', defaultValue: 2);
+const int appBuild = int.fromEnvironment('APP_BUILD', defaultValue: 3);
 
 const String _updateApiOverride = String.fromEnvironment('UPDATE_API_URL');
 const String _updateUrlPrefsKey = 'update_api_url';

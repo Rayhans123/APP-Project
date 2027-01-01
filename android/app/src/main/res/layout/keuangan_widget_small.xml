@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_background"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:padding="8dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -17,18 +17,20 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:text="Finora"
             android:textColor="#AAB8CC"
-            android:textSize="12sp"
+            android:textSize="10sp"
             android:textStyle="bold" />
 
         <ImageView
             android:id="@+id/widget_toggle"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
             android:background="@drawable/widget_toggle_background"
             android:contentDescription="Tampilkan saldo"
-            android:padding="6dp"
+            android:padding="5dp"
             android:src="@drawable/ic_widget_eye" />
     </LinearLayout>
 
@@ -36,22 +38,65 @@
         android:id="@+id/widget_balance"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="2dp"
+        android:autoSizeMaxTextSize="19sp"
+        android:autoSizeMinTextSize="10sp"
+        android:autoSizeTextType="uniform"
         android:ellipsize="end"
         android:maxLines="1"
         android:text="Rp 0"
         android:textColor="#F5F7FA"
-        android:textSize="22sp"
         android:textStyle="bold" />
 
+    <ImageView
+        android:id="@+id/widget_chart_mini"
+        android:layout_width="match_parent"
+        android:layout_height="22dp"
+        android:layout_marginTop="3dp"
+        android:contentDescription="Grafik arus kas 7 hari terakhir"
+        android:scaleType="fitXY"
+        android:visibility="gone" />
+
     <TextView
-        android:id="@+id/widget_subtitle"
+        android:id="@+id/widget_today_compact"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
+        android:autoSizeMaxTextSize="9sp"
+        android:autoSizeMinTextSize="6sp"
+        android:autoSizeTextType="uniform"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="Hari ini +Rp 0 -Rp 0"
+        android:textColor="#35C995" />
+
+    <TextView
+        android:id="@+id/widget_month_compact"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="1dp"
+        android:autoSizeMaxTextSize="9sp"
+        android:autoSizeMinTextSize="6sp"
+        android:autoSizeTextType="uniform"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="Bulan ini +Rp 0 -Rp 0"
+        android:textColor="#FF987F" />
+
+    <TextView
+        android:id="@+id/widget_add_expense"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:ellipsize="end"
+        android:autoSizeMaxTextSize="11sp"
+        android:autoSizeMinTextSize="7sp"
+        android:autoSizeTextType="uniform"
+        android:background="@drawable/widget_button_expense"
+        android:gravity="center"
         android:maxLines="1"
-        android:text="Belum ada data"
-        android:textColor="#65748B"
-        android:textSize="11sp" />
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp"
+        android:text="+ Catat"
+        android:textColor="#FF987F"
+        android:textStyle="bold" />
 </LinearLayout>

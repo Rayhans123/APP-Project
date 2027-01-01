@@ -11,6 +11,7 @@ import '../../core/db/database.dart';
 import '../../core/format.dart';
 import '../../core/providers.dart';
 import '../../widgets/app_widgets.dart';
+import '../../core/localization.dart';
 
 Future<void> showWalletFormSheet(BuildContext context, {Wallet? wallet}) {
   return showModalBottomSheet<void>(
@@ -142,20 +143,20 @@ class _WalletFormSheetState extends ConsumerState<_WalletFormSheet> {
                 style: text.titleLarge,
               ),
               const SizedBox(height: AppSpacing.xl),
-              Text('Nama dompet', style: text.labelLarge),
+              Text(tr('Nama dompet'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _nameController,
                 textCapitalization: TextCapitalization.words,
                 maxLength: 60,
                 decoration: InputDecoration(
-                  hintText: 'Contoh: Dompet Utama',
+                  hintText: tr('Contoh: Dompet Utama'),
                   errorText: _nameError,
                   counterText: '',
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Jenis dompet', style: text.labelLarge),
+              Text(tr('Jenis dompet'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               Wrap(
                 spacing: AppSpacing.sm,
@@ -180,7 +181,7 @@ class _WalletFormSheetState extends ConsumerState<_WalletFormSheet> {
                 }).toList(),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Mata uang dompet', style: text.labelLarge),
+              Text(tr('Mata uang dompet'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               DropdownButtonFormField<String>(
                 initialValue: _currencyCode,
@@ -212,23 +213,24 @@ class _WalletFormSheetState extends ConsumerState<_WalletFormSheet> {
                 },
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Saldo awal', style: text.labelLarge),
+              Text(tr('Saldo awal'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _balanceController,
                 keyboardType: TextInputType.number,
                 inputFormatters: const [RupiahInputFormatter()],
                 decoration: InputDecoration(
-                  hintText: '0',
+                  hintText: tr('0'),
                   prefixText: currencyInfo(_currencyCode).symbol,
                   errorText: _balanceError,
-                  helperText:
-                      'Saldo awal berbeda dari transaksi pemasukan. '
-                      'Nominal dalam $_currencyCode.',
+                  helperText: tr(
+                    'Saldo awal berbeda dari transaksi pemasukan. '
+                    'Nominal dalam $_currencyCode.',
+                  ),
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Ikon dompet', style: text.labelLarge),
+              Text(tr('Ikon dompet'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               Wrap(
                 spacing: AppSpacing.sm,
@@ -236,7 +238,7 @@ class _WalletFormSheetState extends ConsumerState<_WalletFormSheet> {
                 children: walletIconOptions.map((key) {
                   final selected = _iconKey == key;
                   return Semantics(
-                    label: 'Pilih ikon',
+                    label: tr('Pilih ikon'),
                     selected: selected,
                     child: InkWell(
                       onTap: () => setState(() => _iconKey = key),
@@ -272,7 +274,7 @@ class _WalletFormSheetState extends ConsumerState<_WalletFormSheet> {
                 }).toList(),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Warna identitas', style: text.labelLarge),
+              Text(tr('Warna identitas'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               Wrap(
                 spacing: AppSpacing.md,
@@ -280,7 +282,7 @@ class _WalletFormSheetState extends ConsumerState<_WalletFormSheet> {
                 children: identityColors.map((color) {
                   final selected = color.toARGB32() == _colorValue;
                   return Semantics(
-                    label: 'Pilih warna',
+                    label: tr('Pilih warna'),
                     selected: selected,
                     child: InkWell(
                       onTap: () =>

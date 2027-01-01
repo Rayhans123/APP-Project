@@ -16,12 +16,47 @@ abstract final class WidgetStyle {
   static const ringkasan = 'ringkasan';
   static const grafik = 'grafik';
   static const minimal = 'minimal';
+  static const riwayat = 'riwayat';
 
-  static const values = [ringkasan, grafik, minimal];
+  static const values = [ringkasan, grafik, minimal, riwayat];
 
   static String normalize(String? value) =>
       values.contains(value) ? value! : ringkasan;
 }
+
+/// One wallet row shown in the balance widget.
+class WidgetWalletEntry {
+  const WidgetWalletEntry({required this.name, required this.compactBalance});
+
+  final String name;
+  final String compactBalance;
+}
+
+/// One recent transaction shown in the history widget.
+class WidgetHistoryEntry {
+  const WidgetHistoryEntry({
+    required this.title,
+    required this.subtitle,
+    required this.amount,
+    required this.kind,
+  });
+
+  final String title;
+  final String subtitle;
+
+  /// Signed compact amount, e.g. `+Rp 50rb`.
+  final String amount;
+
+  /// `income`, `expense`, or `transfer`.
+  final String kind;
+}
+
+const _recordSep = '\u001E';
+const _fieldSep = '\u001F';
+
+String _encodeEntries(List<List<String>> rows) => rows
+    .map((fields) => fields.map((value) => value.replaceAll(_fieldSep, ' ').replaceAll(_recordSep, ' ')).join(_fieldSep))
+    .join(_recordSep);
 
 /// Pushes the balance summary to the home screen widget. Android reads the
 /// values from Flutter's SharedPreferences (`FlutterSharedPreferences`, keys
@@ -84,9 +119,14 @@ class HomeWidgetService {
   /// Maps a widget action name to a route inside the app.
   static String? quickAddRouteFor(String action) {
     if (!action.startsWith('quick_add')) return null;
-    return action.contains('income')
-        ? '/transaction/new?kind=income'
-        : '/transaction/new?kind=expense';
+    final kind = action.contains('income') ? 'income' : 'expense';
+    if (action.contains('camera')) {
+      return '/transaction/new?kind=$kind&source=camera';
+    }
+    if (action.contains('photo')) {
+      return '/transaction/new?kind=$kind&source=gallery';
+    }
+    return '/transaction/new?kind=$kind';
   }
 
   static Future<String> style() async {
@@ -122,22 +162,94 @@ class HomeWidgetService {
     List<int> chartIncome = const [],
     List<int> chartExpense = const [],
     List<String> chartLabels = const [],
+    List<int> chartMonthIncome = const [],
+    List<int> chartMonthExpense = const [],
+    List<String> chartMonthLabels = const [],
+    int chartDayIncomeTotal = 0,
+    int chartDayExpenseTotal = 0,
+    int chartMonthIncomeTotal = 0,
+    int chartMonthExpenseTotal = 0,
+    List<WidgetWalletEntry> wallets = const [],
+    List<WidgetHistoryEntry> history = const [],
     String? style,
   }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final actual = formatRupiah(balance);
+      final code = activeCurrencyCode;
       await prefs.setString('widget_balance_value', actual);
       await prefs.setString('widget_balance_label', hidden ? '••••••' : actual);
+      await prefs.setString(
+        'widget_balance_compact',
+        formatCompactMoney(balance, code),
+      );
       await prefs.setBool('widget_balance_hidden', hidden);
       await prefs.setString('widget_summary', '$walletCount dompet aktif');
       await prefs.setString('widget_today_income', formatRupiah(todayIncome));
       await prefs.setString('widget_today_expense', formatRupiah(todayExpense));
       await prefs.setString('widget_month_income', formatRupiah(monthIncome));
       await prefs.setString('widget_month_expense', formatRupiah(monthExpense));
+      await prefs.setString(
+        'widget_today_income_compact',
+        formatCompactMoney(todayIncome, code),
+      );
+      await prefs.setString(
+        'widget_today_expense_compact',
+        formatCompactMoney(todayExpense, code),
+      );
+      await prefs.setString(
+        'widget_month_income_compact',
+        formatCompactMoney(monthIncome, code),
+      );
+      await prefs.setString(
+        'widget_month_expense_compact',
+        formatCompactMoney(monthExpense, code),
+      );
       await prefs.setString('widget_chart_income', chartIncome.join(','));
       await prefs.setString('widget_chart_expense', chartExpense.join(','));
       await prefs.setString('widget_chart_labels', chartLabels.join(','));
+      await prefs.setString(
+        'widget_chart_month_income',
+        chartMonthIncome.join(','),
+      );
+      await prefs.setString(
+        'widget_chart_month_expense',
+        chartMonthExpense.join(','),
+      );
+      await prefs.setString(
+        'widget_chart_month_labels',
+        chartMonthLabels.join(','),
+      );
+      await prefs.setString(
+        'widget_chart_day_income_total',
+        formatCompactMoney(chartDayIncomeTotal, code),
+      );
+      await prefs.setString(
+        'widget_chart_day_expense_total',
+        formatCompactMoney(chartDayExpenseTotal, code),
+      );
+      await prefs.setString(
+        'widget_chart_month_income_total',
+        formatCompactMoney(chartMonthIncomeTotal, code),
+      );
+      await prefs.setString(
+        'widget_chart_month_expense_total',
+        formatCompactMoney(chartMonthExpenseTotal, code),
+      );
+      await prefs.setString(
+        'widget_wallets',
+        _encodeEntries([
+          for (final wallet in wallets.take(4))
+            [wallet.name, wallet.compactBalance],
+        ]),
+      );
+      await prefs.setString(
+        'widget_history',
+        _encodeEntries([
+          for (final item in history.take(5))
+            [item.title, item.subtitle, item.amount, item.kind],
+        ]),
+      );
       await prefs.setString(
         WidgetStyle.styleKey,
         WidgetStyle.normalize(
@@ -166,11 +278,16 @@ class HomeWidgetService {
     }
   }
 
-  /// Asks Android to show the pin widget confirmation dialog.
-  static Future<bool> requestPin() async {
+  /// Asks Android to show the pin widget confirmation dialog for [style].
+  /// Each style is a separate widget type in the launcher picker.
+  static Future<bool> requestPin({String? style}) async {
     if (!isAndroid) return false;
     try {
-      return await _channel.invokeMethod<bool>('pin') ?? false;
+      return await _channel.invokeMethod<bool>(
+            'pin',
+            WidgetStyle.normalize(style),
+          ) ??
+          false;
     } catch (_) {
       return false;
     }
@@ -190,6 +307,14 @@ class WidgetSnapshot {
     required this.chartIncome,
     required this.chartExpense,
     required this.chartLabels,
+    required this.chartMonthIncome,
+    required this.chartMonthExpense,
+    required this.chartMonthLabels,
+    required this.chartDayIncomeTotal,
+    required this.chartDayExpenseTotal,
+    required this.chartMonthIncomeTotal,
+    required this.chartMonthExpenseTotal,
+    required this.history,
   });
 
   final int balance;
@@ -202,6 +327,65 @@ class WidgetSnapshot {
   final List<int> chartIncome;
   final List<int> chartExpense;
   final List<String> chartLabels;
+  final List<int> chartMonthIncome;
+  final List<int> chartMonthExpense;
+  final List<String> chartMonthLabels;
+  final int chartDayIncomeTotal;
+  final int chartDayExpenseTotal;
+  final int chartMonthIncomeTotal;
+  final int chartMonthExpenseTotal;
+  final List<WidgetHistoryEntry> history;
+}
+
+/// Builds the wallet rows for the balance widget, active wallets only.
+List<WidgetWalletEntry> buildWidgetWallets({
+  required List<WalletBalance> balances,
+  required AmountConverter convert,
+  int limit = 4,
+}) {
+  return [
+    for (final item in balances.where((b) => !b.wallet.archived).take(limit))
+      WidgetWalletEntry(
+        name: item.wallet.name,
+        compactBalance: formatCompactMoney(
+          convert(item.balance, item.wallet.currencyCode),
+          activeCurrencyCode,
+        ),
+      ),
+  ];
+}
+
+/// Builds the recent transaction rows for the history widget.
+List<WidgetHistoryEntry> buildWidgetHistory({
+  required List<TransactionDetails> transactions,
+  required AmountConverter convert,
+  int limit = 5,
+}) {
+  final rows = <WidgetHistoryEntry>[];
+  for (final item in transactions) {
+    if (rows.length >= limit) break;
+    final entry = item.entry;
+    final isTransfer = entry.kind == TransactionKind.transfer;
+    final isIncome = entry.kind == TransactionKind.income;
+    final amount = convert(entry.amount, item.wallet.currencyCode);
+    final compact = formatCompactMoney(amount, activeCurrencyCode);
+    final note = entry.note.trim();
+    final title = isTransfer
+        ? 'Transfer'
+        : (item.category?.name ?? (note.isEmpty ? 'Tanpa kategori' : note));
+    final subtitle = isTransfer
+        ? '${item.wallet.name} → ${item.toWallet?.name ?? '-'}'
+        : item.wallet.name;
+    rows.add(
+      WidgetHistoryEntry(
+        title: title,
+        subtitle: subtitle,
+        amount: isTransfer ? compact : '${isIncome ? '+' : '-'}$compact',
+        kind: isTransfer ? 'transfer' : (isIncome ? 'income' : 'expense'),
+      ),
+    );
+  }
+  return rows;
 }
 
 WidgetSnapshot buildWidgetSnapshot({
@@ -245,6 +429,13 @@ WidgetSnapshot buildWidgetSnapshot({
     length: 7,
     converter: convert,
   );
+  final monthTrend = buildTrend(
+    transactions: transactions,
+    period: ReportPeriod.monthly,
+    anchor: anchor,
+    length: 6,
+    converter: convert,
+  );
   return WidgetSnapshot(
     balance: balance,
     walletCount: walletCount,
@@ -256,6 +447,19 @@ WidgetSnapshot buildWidgetSnapshot({
     chartIncome: [for (final slice in trend) slice.income],
     chartExpense: [for (final slice in trend) slice.expense],
     chartLabels: [for (final slice in trend) formatShortDate(slice.start)],
+    chartMonthIncome: [for (final slice in monthTrend) slice.income],
+    chartMonthExpense: [for (final slice in monthTrend) slice.expense],
+    chartMonthLabels: [
+      for (final slice in monthTrend) formatShortMonth(slice.start),
+    ],
+    chartDayIncomeTotal: trend.fold(0, (sum, slice) => sum + slice.income),
+    chartDayExpenseTotal: trend.fold(0, (sum, slice) => sum + slice.expense),
+    chartMonthIncomeTotal: monthTrend.fold(0, (sum, slice) => sum + slice.income),
+    chartMonthExpenseTotal: monthTrend.fold(
+      0,
+      (sum, slice) => sum + slice.expense,
+    ),
+    history: buildWidgetHistory(transactions: transactions, convert: convert),
   );
 }
 
@@ -266,6 +470,7 @@ Future<void> syncHomeWidget({
   required int balance,
   required int walletCount,
   required bool hidden,
+  List<WidgetWalletEntry> wallets = const [],
   String? style,
 }) {
   final snapshot = buildWidgetSnapshot(
@@ -286,6 +491,15 @@ Future<void> syncHomeWidget({
     chartIncome: snapshot.chartIncome,
     chartExpense: snapshot.chartExpense,
     chartLabels: snapshot.chartLabels,
+    chartMonthIncome: snapshot.chartMonthIncome,
+    chartMonthExpense: snapshot.chartMonthExpense,
+    chartMonthLabels: snapshot.chartMonthLabels,
+    chartDayIncomeTotal: snapshot.chartDayIncomeTotal,
+    chartDayExpenseTotal: snapshot.chartDayExpenseTotal,
+    chartMonthIncomeTotal: snapshot.chartMonthIncomeTotal,
+    chartMonthExpenseTotal: snapshot.chartMonthExpenseTotal,
+    wallets: wallets,
+    history: snapshot.history,
     style: style,
   );
 }

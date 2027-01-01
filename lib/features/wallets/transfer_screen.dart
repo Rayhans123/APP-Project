@@ -7,6 +7,7 @@ import '../../core/db/database.dart';
 import '../../core/format.dart';
 import '../../core/providers.dart';
 import '../../widgets/app_widgets.dart';
+import '../../core/localization.dart';
 
 class TransferScreen extends ConsumerStatefulWidget {
   const TransferScreen({super.key});
@@ -95,7 +96,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
         : balanceById[_fromWalletId];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Transfer Antar-Dompet')),
+      appBar: AppBar(title: Text(tr('Transfer Antar-Dompet'))),
       body: walletsAsync.when(
         loading: () => const AppLoading(),
         error: (error, _) => AppErrorState(message: '$error'),
@@ -104,9 +105,9 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
             return Center(
               child: AppEmptyState(
                 icon: Icons.swap_horiz,
-                title: 'Butuh minimal dua dompet',
-                message: 'Tambahkan dompet lain terlebih dahulu untuk melakukan transfer.',
-                actionLabel: 'Kembali',
+                title: tr('Butuh minimal dua dompet'),
+                message: tr('Tambahkan dompet lain terlebih dahulu untuk melakukan transfer.'),
+                actionLabel: tr('Kembali'),
                 onAction: () => Navigator.of(context).pop(),
               ),
             );
@@ -119,15 +120,15 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
               AppSpacing.xxxl,
             ),
             children: [
-              Text('Dari dompet', style: text.labelLarge),
+              Text(tr('Dari dompet'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               DropdownButtonFormField<int>(
                 key: ValueKey('from-$_fromWalletId-$_toWalletId'),
                 isExpanded: true,
                 initialValue: _fromWalletId,
                 dropdownColor: palette.surfaceElevated,
-                decoration: const InputDecoration(
-                  hintText: 'Pilih dompet sumber',
+                decoration: InputDecoration(
+                  hintText: tr('Pilih dompet sumber'),
                 ),
                 items: wallets
                     .map(
@@ -147,7 +148,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
                 }),
               ),
               _swapButton(),
-              Text('Ke dompet', style: text.labelLarge),
+              Text(tr('Ke dompet'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               DropdownButtonFormField<int>(
                 key: ValueKey('to-$_fromWalletId-$_toWalletId'),
@@ -155,7 +156,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
                 initialValue: _toWalletId,
                 dropdownColor: palette.surfaceElevated,
                 decoration: InputDecoration(
-                  hintText: 'Pilih dompet tujuan',
+                  hintText: tr('Pilih dompet tujuan'),
                   errorText: _walletError,
                 ),
                 items: wallets
@@ -176,7 +177,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
                 }),
               ),
               const SizedBox(height: AppSpacing.xxl),
-              Text('Nominal', style: text.labelLarge),
+              Text(tr('Nominal'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _amountController,
@@ -184,7 +185,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
                 inputFormatters: const [RupiahInputFormatter()],
                 style: text.displayLarge,
                 decoration: InputDecoration(
-                  hintText: '0',
+                  hintText: tr('0'),
                   prefixText: 'Rp ',
                   prefixStyle: text.headlineMedium?.copyWith(
                     color: palette.textPrimary,
@@ -196,7 +197,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
                 ),
               ),
               const SizedBox(height: AppSpacing.xxl),
-              Text('Tanggal', style: text.labelLarge),
+              Text(tr('Tanggal'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               AppCard(
                 onTap: _pickDate,
@@ -220,14 +221,14 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
                 ),
               ),
               const SizedBox(height: AppSpacing.xxl),
-              Text('Catatan (opsional)', style: text.labelLarge),
+              Text(tr('Catatan (opsional)'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _noteController,
                 maxLines: 2,
                 maxLength: 200,
-                decoration: const InputDecoration(
-                  hintText: 'Contoh: pindah ke rekening tabungan',
+                decoration: InputDecoration(
+                  hintText: tr('Contoh: pindah ke rekening tabungan'),
                   counterText: '',
                 ),
               ),
@@ -242,8 +243,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
-                    child: Text(
-                      'Transfer tidak dihitung sebagai pemasukan atau pengeluaran.',
+                    child: Text(tr('Transfer tidak dihitung sebagai pemasukan atau pengeluaran.'),
                       style: text.bodySmall,
                     ),
                   ),
@@ -261,7 +261,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
                           color: Colors.white,
                         ),
                       )
-                    : const Text('Simpan Transfer'),
+                    : Text(tr('Simpan Transfer')),
               ),
             ],
           );
@@ -287,7 +287,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
           },
           icon: const Icon(Icons.swap_vert, size: 18),
           style: TextButton.styleFrom(foregroundColor: palette.textSecondary),
-          label: const Text('Tukar dompet'),
+          label: Text(tr('Tukar dompet')),
         ),
       ),
     );

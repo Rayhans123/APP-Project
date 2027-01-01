@@ -22,6 +22,7 @@ import '../../core/providers.dart';
 import '../../core/screen_security.dart';
 import '../../core/widget_service.dart';
 import '../../widgets/app_widgets.dart';
+import '../../core/localization.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -54,9 +55,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final notificationPrefs = ref.watch(notificationPrefsProvider);
     final textScale = ref.watch(textScaleProvider);
 
+    final syncAuth = ref.read(authServiceProvider);
     final syncService = CloudSyncService(
       db: ref.read(databaseProvider),
       prefs: ref.read(sharedPreferencesProvider),
+      tokenOverride: syncAuth.accessToken,
+      userIdOverride: syncAuth.userId,
     );
     final syncReady = syncService.canSync;
 
@@ -67,7 +71,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     };
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Pengaturan')),
+      appBar: AppBar(title: Text(tr('Pengaturan'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.page,
@@ -77,13 +81,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
         children: [
           _SettingsGroup(
-            title: 'Keuangan & Akun',
+            title: tr('Keuangan & Akun'),
             children: [
               _SettingsTile(
                 icon: Icons.payments_outlined,
                 color: palette.primary,
-                title: 'Mata Uang Utama',
-                subtitle: 'Standar laporan & perhitungan saldo',
+                title: tr('Mata Uang Utama'),
+                subtitle: tr('Standar laporan & perhitungan saldo'),
                 trailing: _ValueTrailing(
                   palette: palette,
                   value:
@@ -95,7 +99,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _SettingsTile(
                 icon: Icons.currency_exchange,
                 color: palette.warning,
-                title: 'Kurs Mata Uang',
+                title: tr('Kurs Mata Uang'),
                 subtitle: rates.isEmpty
                     ? 'Atur nilai tukar untuk dompet mata uang asing'
                     : ratesUpdatedAt == null
@@ -112,8 +116,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _SettingsTile(
                 icon: Icons.category_outlined,
                 color: palette.warning,
-                title: 'Kategori Transaksi',
-                subtitle: 'Kelola kategori pemasukan dan pengeluaran',
+                title: tr('Kategori Transaksi'),
+                subtitle: tr('Kelola kategori pemasukan dan pengeluaran'),
                 trailing: _ValueTrailing(
                   palette: palette,
                   value: '$categories kategori',
@@ -124,30 +128,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _SettingsTile(
                 icon: Icons.account_balance_wallet_outlined,
                 color: palette.income,
-                title: 'Dompet & E-Wallet',
-                subtitle: 'Tunai, rekening bank, dan e-wallet',
+                title: tr('Dompet & E-Wallet'),
+                subtitle: tr('Tunai, rekening bank, dan e-wallet'),
                 trailing: _ValueTrailing(
                   palette: palette,
                   value: '$wallets aktif',
                   chevron: true,
                 ),
-                onTap: () => context.go('/wallets'),
+                onTap: () => context.push('/manage-wallets'),
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.xxl),
           _SettingsGroup(
-            title: 'Akun & Login',
+            title: tr('Akun & Login'),
             children: [
               if (auth.usesSupabase)
                 _SettingsTile(
                   icon: Icons.mark_email_read_outlined,
                   color: palette.primary,
-                  title: 'Login Email (Supabase)',
+                  title: tr('Login Email (Supabase)'),
                   subtitle:
-                      'Aktif. Email dan kata sandi diperiksa oleh Supabase.',
+                      tr('Aktif. Email dan kata sandi diperiksa oleh Supabase.'),
                   trailing: AppPill(
-                    label: 'Supabase',
+                    label: tr('Supabase'),
                     color: palette.income,
                     icon: Icons.cloud_done_outlined,
                   ),
@@ -156,7 +160,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _SettingsTile(
                   icon: Icons.person_outline,
                   color: palette.primary,
-                  title: 'Login Aplikasi',
+                  title: tr('Login Aplikasi'),
                   subtitle: loginEnabled
                       ? 'Aktif. Aplikasi minta email dan kata sandi saat dibuka.'
                       : 'Minta email dan kata sandi saat aplikasi dibuka',
@@ -174,7 +178,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _SettingsTile(
                   icon: Icons.logout,
                   color: palette.expense,
-                  title: 'Keluar',
+                  title: tr('Keluar'),
                   subtitle: auth.email.isEmpty
                       ? 'Keluar dari akun'
                       : 'Masuk sebagai ${auth.email}',
@@ -185,13 +189,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           const SizedBox(height: AppSpacing.xxl),
           _SettingsGroup(
-            title: 'Tampilan & Preferensi',
+            title: tr('Tampilan & Preferensi'),
             children: [
+              _ThemeSelector(current: themeMode),
               _SettingsTile(
                 icon: Icons.dark_mode_outlined,
                 color: palette.primary,
-                title: 'Tema Aplikasi',
-                subtitle: 'Terang, gelap, atau ikuti sistem',
+                title: tr('Tema Aplikasi'),
+                subtitle: tr('Terang, gelap, atau ikuti sistem'),
                 trailing: _ValueTrailing(
                   palette: palette,
                   value: themeLabel,
@@ -202,8 +207,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _SettingsTile(
                 icon: Icons.language_outlined,
                 color: palette.primary,
-                title: 'Bahasa',
-                subtitle: 'Bahasa aplikasi dan format tanggal',
+                title: tr('Bahasa'),
+                subtitle: tr('Bahasa aplikasi dan format tanggal'),
                 trailing: _ValueTrailing(
                   palette: palette,
                   value: language == 'en' ? 'English' : 'Indonesia',
@@ -214,8 +219,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _SettingsTile(
                 icon: Icons.notifications_outlined,
                 color: palette.warning,
-                title: 'Peringatan Anggaran',
-                subtitle: 'Beri tahu saat anggaran mendekati atau melewati batas',
+                title: tr('Peringatan Anggaran'),
+                subtitle: tr('Beri tahu saat anggaran mendekati atau melewati batas'),
                 trailing: Switch(
                   value: notificationPrefs.budget,
                   onChanged: (_) => ref
@@ -229,8 +234,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _SettingsTile(
                 icon: Icons.repeat_on_outlined,
                 color: palette.warning,
-                title: 'Pengingat Transaksi Berulang',
-                subtitle: 'Beri tahu saat ada jadwal yang jatuh tempo',
+                title: tr('Pengingat Transaksi Berulang'),
+                subtitle: tr('Beri tahu saat ada jadwal yang jatuh tempo'),
                 trailing: Switch(
                   value: notificationPrefs.recurring,
                   onChanged: (_) => ref
@@ -244,7 +249,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _SettingsTile(
                 icon: Icons.autorenew,
                 color: palette.primary,
-                title: 'Catat Otomatis Berulang',
+                title: tr('Catat Otomatis Berulang'),
                 subtitle: autoPostRecurring
                     ? 'Transaksi berulang yang jatuh tempo dibuat otomatis saat aplikasi dibuka.'
                     : 'Transaksi berulang dibuat setelah kamu mengonfirmasi.',
@@ -259,7 +264,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _SettingsTile(
                 icon: Icons.format_size,
                 color: palette.primary,
-                title: 'Perbesar Teks',
+                title: tr('Perbesar Teks'),
                 subtitle: textScale > 1.0
                     ? 'Aktif. Teks ditampilkan 30% lebih besar.'
                     : 'Perbesar teks agar lebih mudah dibaca',
@@ -273,8 +278,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _SettingsTile(
                 icon: Icons.motion_photos_off_outlined,
                 color: palette.textSecondary,
-                title: 'Kurangi Gerakan',
-                subtitle: 'Matikan animasi agar tampilan lebih tenang',
+                title: tr('Kurangi Gerakan'),
+                subtitle: tr('Matikan animasi agar tampilan lebih tenang'),
                 trailing: Switch(
                   value: reduceMotion,
                   onChanged: (value) =>
@@ -285,7 +290,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _SettingsTile(
                 icon: Icons.lock_outline,
                 color: palette.primary,
-                title: 'Kunci Aplikasi',
+                title: tr('Kunci Aplikasi'),
                 subtitle: lockEnabled
                     ? 'PIN aktif. Aplikasi minta PIN saat dibuka.'
                     : 'Minta PIN setiap aplikasi dibuka',
@@ -302,7 +307,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _SettingsTile(
                 icon: Icons.fingerprint,
                 color: palette.primary,
-                title: 'Buka dengan Biometrik',
+                title: tr('Buka dengan Biometrik'),
                 subtitle: !lockEnabled
                     ? 'Aktifkan Kunci Aplikasi terlebih dahulu'
                     : biometricEnabled
@@ -321,7 +326,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _SettingsTile(
                 icon: Icons.screenshot_monitor_outlined,
                 color: palette.primary,
-                title: 'Larang Tangkapan Layar',
+                title: tr('Larang Tangkapan Layar'),
                 subtitle: blockScreenshots
                     ? 'Aktif. Screenshot dan pratinjau aplikasi diblokir di Android.'
                     : 'Cegah screenshot dan pratinjau aplikasi di Android',
@@ -336,8 +341,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _SettingsTile(
                 icon: Icons.visibility_off_outlined,
                 color: palette.textSecondary,
-                title: 'Sembunyikan Saldo',
-                subtitle: 'Sensor nominal saat aplikasi dibuka',
+                title: tr('Sembunyikan Saldo'),
+                subtitle: tr('Sensor nominal saat aplikasi dibuka'),
                 trailing: Switch(
                   value: hideBalance,
                   onChanged: (_) =>
@@ -348,8 +353,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _SettingsTile(
                 icon: Icons.visibility_off_outlined,
                 color: palette.textSecondary,
-                title: 'Sembunyikan Saldo Dompet',
-                subtitle: 'Sensor saldo di setiap kartu dompet',
+                title: tr('Sembunyikan Saldo Dompet'),
+                subtitle: tr('Sensor saldo di setiap kartu dompet'),
                 trailing: Switch(
                   value: hideWalletBalance,
                   onChanged: (_) =>
@@ -362,18 +367,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           const SizedBox(height: AppSpacing.xxl),
           _SettingsGroup(
-            title: 'Data & Sistem',
+            title: tr('Data & Sistem'),
             children: [
               _SettingsTile(
                 icon: Icons.lock_outline,
                 color: palette.income,
-                title: 'Penyimpanan Lokal',
-                subtitle:
-                    'Seluruh transaksi, dompet, dan kategori disimpan di '
-                    'perangkat ini. Fitur inti tetap berjalan tanpa internet '
-                    'dan nominal tidak dikirim ke mana pun.',
+                title: tr('Penyimpanan Lokal'),
+                subtitle: tr(
+                  'Seluruh transaksi, dompet, dan kategori disimpan di '
+                  'perangkat ini. Fitur inti tetap berjalan tanpa internet '
+                  'dan nominal tidak dikirim ke mana pun.',
+                ),
                 trailing: AppPill(
-                  label: 'Lokal',
+                  label: tr('Lokal'),
                   color: palette.income,
                   icon: Icons.check,
                 ),
@@ -381,56 +387,56 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _SettingsTile(
                 icon: Icons.handshake_outlined,
                 color: palette.warning,
-                title: 'Hutang & Piutang',
-                subtitle: 'Catat uang yang dipinjam atau dipinjamkan',
+                title: tr('Hutang & Piutang'),
+                subtitle: tr('Catat uang yang dipinjam atau dipinjamkan'),
                 trailing: const Icon(Icons.chevron_right, size: 18),
                 onTap: () => context.push('/debts'),
               ),
               _SettingsTile(
                 icon: Icons.family_restroom_outlined,
                 color: palette.warning,
-                title: 'Anggaran Bersama',
-                subtitle: 'Kelola anggota rumah tangga dan pengeluaran bersama',
+                title: tr('Anggaran Bersama'),
+                subtitle: tr('Kelola anggota rumah tangga dan pengeluaran bersama'),
                 trailing: const Icon(Icons.chevron_right, size: 18),
                 onTap: () => context.push('/household'),
               ),
               _SettingsTile(
                 icon: Icons.trending_up,
                 color: palette.primary,
-                title: 'Investasi',
-                subtitle: 'Pantau modal dan nilai aset investasi',
+                title: tr('Investasi'),
+                subtitle: tr('Pantau modal dan nilai aset investasi'),
                 trailing: const Icon(Icons.chevron_right, size: 18),
                 onTap: () => context.push('/investments'),
               ),
               _SettingsTile(
                 icon: Icons.savings_outlined,
                 color: palette.income,
-                title: 'Target Tabungan',
-                subtitle: 'Nabung untuk dana darurat atau tujuan lain',
+                title: tr('Target Tabungan'),
+                subtitle: tr('Nabung untuk dana darurat atau tujuan lain'),
                 trailing: const Icon(Icons.chevron_right, size: 18),
                 onTap: () => context.push('/savings-goals'),
               ),
               _SettingsTile(
                 icon: Icons.repeat,
                 color: palette.primary,
-                title: 'Transaksi Berulang',
-                subtitle: 'Jadwal transaksi rutin',
+                title: tr('Transaksi Berulang'),
+                subtitle: tr('Jadwal transaksi rutin'),
                 trailing: const Icon(Icons.chevron_right, size: 18),
                 onTap: () => context.push('/recurring'),
               ),
               _SettingsTile(
                 icon: Icons.query_stats,
                 color: palette.warning,
-                title: 'Perkiraan Keuangan',
-                subtitle: 'Estimasi saldo beberapa bulan ke depan',
+                title: tr('Perkiraan Keuangan'),
+                subtitle: tr('Estimasi saldo beberapa bulan ke depan'),
                 trailing: const Icon(Icons.chevron_right, size: 18),
                 onTap: () => context.push('/forecast'),
               ),
               _SettingsTile(
                 icon: Icons.backup_outlined,
                 color: palette.primary,
-                title: 'Backup Data',
-                subtitle: 'Ekspor semua data ke file JSON',
+                title: tr('Backup Data'),
+                subtitle: tr('Ekspor semua data ke file JSON'),
                 trailing: const Icon(Icons.chevron_right, size: 18),
                 onTap: () async {
                   final service = BackupService(ref.read(databaseProvider));
@@ -440,8 +446,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _SettingsTile(
                 icon: Icons.restore_outlined,
                 color: palette.warning,
-                title: 'Restore Data',
-                subtitle: 'Impor data dari file backup JSON',
+                title: tr('Restore Data'),
+                subtitle: tr('Impor data dari file backup JSON'),
                 trailing: const Icon(Icons.chevron_right, size: 18),
                 onTap: () async {
                   final service = BackupService(ref.read(databaseProvider));
@@ -457,16 +463,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _SettingsTile(
                 icon: Icons.rule,
                 color: palette.warning,
-                title: 'Aturan Tag Otomatis',
-                subtitle: 'Beri tag otomatis dari kata kunci catatan',
+                title: tr('Aturan Tag Otomatis'),
+                subtitle: tr('Beri tag otomatis dari kata kunci catatan'),
                 trailing: const Icon(Icons.chevron_right, size: 18),
                 onTap: () => context.push('/tag-rules'),
               ),
               _SettingsTile(
                 icon: Icons.upload_file_outlined,
                 color: palette.income,
-                title: 'Impor CSV',
-                subtitle: 'Impor dari file CSV aplikasi atau rekening bank',
+                title: tr('Impor CSV'),
+                subtitle: tr('Impor dari file CSV aplikasi atau rekening bank'),
                 trailing: const Icon(Icons.chevron_right, size: 18),
                 onTap: () => _importCsv(context, ref),
               ),
@@ -474,12 +480,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           const SizedBox(height: AppSpacing.xxl),
           _SettingsGroup(
-            title: 'Sinkronisasi Cloud',
+            title: tr('Sinkronisasi Cloud'),
             children: [
               _SettingsTile(
                 icon: Icons.cloud_outlined,
                 color: palette.primary,
-                title: 'Cloud Sync (Supabase)',
+                title: tr('Cloud Sync (Supabase)'),
                 subtitle: syncReady
                     ? 'Akun siap. Data dapat disinkronkan antar perangkat.'
                     : !syncService.isConfigured
@@ -496,16 +502,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _SettingsTile(
                 icon: Icons.sync,
                 color: palette.primary,
-                title: 'Sinkronkan Sekarang',
+                title: tr('Sinkronkan Sekarang'),
                 subtitle:
-                    'Ambil versi terbaru di antara data lokal dan cloud',
+                    tr('Ambil versi terbaru di antara data lokal dan cloud'),
                 trailing: const Icon(Icons.chevron_right, size: 18),
                 onTap: () => _syncNow(context, ref),
               ),
               _SettingsTile(
                 icon: Icons.cloud_sync_outlined,
                 color: palette.primary,
-                title: 'Sinkronisasi Otomatis',
+                title: tr('Sinkronisasi Otomatis'),
                 subtitle: autoCloudSync
                     ? 'Perubahan data diunggah otomatis saat aplikasi dibuka dan setelah ada perubahan.'
                     : 'Sinkronkan manual lewat tombol di bawah.',
@@ -520,16 +526,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _SettingsTile(
                 icon: Icons.cloud_upload_outlined,
                 color: palette.income,
-                title: 'Unggah ke Cloud',
-                subtitle: 'Kirim salinan data lokal ke akun Supabase',
+                title: tr('Unggah ke Cloud'),
+                subtitle: tr('Kirim salinan data lokal ke akun Supabase'),
                 trailing: const Icon(Icons.chevron_right, size: 18),
                 onTap: () => _syncUpload(context, ref),
               ),
               _SettingsTile(
                 icon: Icons.cloud_download_outlined,
                 color: palette.warning,
-                title: 'Unduh dari Cloud',
-                subtitle: 'Ganti data lokal dengan data terakhir di cloud',
+                title: tr('Unduh dari Cloud'),
+                subtitle: tr('Ganti data lokal dengan data terakhir di cloud'),
                 trailing: const Icon(Icons.chevron_right, size: 18),
                 onTap: () => _syncDownload(context, ref),
               ),
@@ -537,12 +543,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           const SizedBox(height: AppSpacing.xxl),
           _SettingsGroup(
-            title: 'Tentang Aplikasi',
+            title: tr('Tentang Aplikasi'),
             children: [
               _SettingsTile(
                 icon: Icons.widgets_outlined,
                 color: palette.primary,
-                title: 'Widget Layar Utama',
+                title: tr('Widget Layar Utama'),
                 subtitle: HomeWidgetService.isAndroid
                     ? 'Tambahkan ringkasan saldo ke layar utama'
                     : HomeWidgetService.isIOS
@@ -554,7 +560,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _SettingsTile(
                 icon: Icons.system_update_outlined,
                 color: palette.warning,
-                title: 'Periksa Pembaruan',
+                title: tr('Periksa Pembaruan'),
                 subtitle: 'Versi terpasang v$appVersion ($appBuild)',
                 trailing: const Icon(Icons.chevron_right, size: 18),
                 onTap: () => _showUpdateSheet(context, ref),
@@ -563,7 +569,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 icon: Icons.info_outline,
                 color: palette.textSecondary,
                 title: appBrandName,
-                subtitle: 'Aplikasi pencatatan keuangan pribadi',
+                subtitle: tr('Aplikasi pencatatan keuangan pribadi'),
                 trailing: _ValueTrailing(
                   palette: palette,
                   value: 'v$appVersion',
@@ -578,11 +584,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     color: palette.primary,
                     size: 32,
                   ),
-                  children: const [
+                  children: [
                     Text(
-                      'Aplikasi pencatatan keuangan pribadi: catat pemasukan '
-                      'dan pengeluaran, kelola beberapa dompet, dan pahami '
-                      'arus kasmu.',
+                      tr(
+                        'Aplikasi pencatatan keuangan pribadi: catat pemasukan '
+                        'dan pengeluaran, kelola beberapa dompet, dan pahami '
+                        'arus kasmu.',
+                      ),
                     ),
                   ],
                 ),
@@ -590,8 +598,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
           ),
           const SizedBox(height: AppSpacing.xxl),
-          Text(
-            'Data keuangan tersimpan di perangkat ini · Nominal dalam Rupiah',
+          Text(tr('Data keuangan tersimpan di perangkat ini · Nominal dalam Rupiah'),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: palette.textDisabled),
@@ -604,7 +611,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _enableLogin(BuildContext context, WidgetRef ref) async {
     final credentials = await showDialog<(String, String)>(
       context: context,
-      builder: (_) => const _AccountDialog(title: 'Buat Akun Login'),
+      builder: (_) => _AccountDialog(title: tr('Buat Akun Login')),
     );
     if (credentials == null || !context.mounted) return;
     await ref
@@ -622,18 +629,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Matikan login?'),
-        content: const Text(
-          'Aplikasi akan terbuka tanpa email dan kata sandi.',
+        title: Text(tr('Matikan login?')),
+        content: Text(tr('Aplikasi akan terbuka tanpa email dan kata sandi.'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Batal'),
+            child: Text(tr('Batal')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Matikan'),
+            child: Text(tr('Matikan')),
           ),
         ],
       ),
@@ -646,18 +652,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _logout(BuildContext context, WidgetRef ref) async {
-    ref.read(loggedInProvider.notifier).logout();
+    await ref.read(loggedInProvider.notifier).logout();
   }
 
   Future<void> _enableLock(BuildContext context, WidgetRef ref) async {
     final first = await showDialog<String>(
       context: context,
-      builder: (_) => const _PinDialog(title: 'Buat PIN'),
+      builder: (_) => _PinDialog(title: tr('Buat PIN')),
     );
     if (first == null || !context.mounted) return;
     final second = await showDialog<String>(
       context: context,
-      builder: (_) => const _PinDialog(title: 'Ulangi PIN'),
+      builder: (_) => _PinDialog(title: tr('Ulangi PIN')),
     );
     if (second == null || !context.mounted) return;
     if (first != second) {
@@ -699,7 +705,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final lock = ref.read(appLockProvider);
     final pin = await showDialog<String>(
       context: context,
-      builder: (_) => const _PinDialog(title: 'Masukkan PIN'),
+      builder: (_) => _PinDialog(title: tr('Masukkan PIN')),
     );
     if (pin == null || !context.mounted) return;
     final wait = lock.retryAfter;
@@ -737,7 +743,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final wallet = await showDialog<Wallet>(
       context: context,
       builder: (dialogContext) => SimpleDialog(
-        title: const Text('Simpan ke dompet mana?'),
+        title: Text(tr('Simpan ke dompet mana?')),
         children: [
           for (final item in wallets)
             SimpleDialogOption(
@@ -793,7 +799,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             AppSpacing.lg,
           ),
           children: [
-            Text('Mata Uang Utama', style: Theme.of(context).textTheme.titleLarge),
+            Text(tr('Mata Uang Utama'), style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: AppSpacing.sm),
             for (final currency in appCurrencies)
               ListTile(
@@ -859,10 +865,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  CloudSyncService _cloudSync(WidgetRef ref) => CloudSyncService(
-    db: ref.read(databaseProvider),
-    prefs: ref.read(sharedPreferencesProvider),
-  );
+  CloudSyncService _cloudSync(WidgetRef ref) {
+    final syncAuth = ref.read(authServiceProvider);
+    return CloudSyncService(
+      db: ref.read(databaseProvider),
+      prefs: ref.read(sharedPreferencesProvider),
+      tokenOverride: syncAuth.accessToken,
+      userIdOverride: syncAuth.userId,
+    );
+  }
 
   Future<void> _syncNow(BuildContext context, WidgetRef ref) async {
     final result = await _cloudSync(ref).syncNow();
@@ -881,11 +892,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _syncDownload(BuildContext context, WidgetRef ref) async {
     final confirmed = await showConfirmDialog(
       context,
-      title: 'Unduh dari cloud?',
-      message:
-          'Data lokal akan diganti dengan data terakhir yang tersimpan di cloud '
-          'untuk akun ini.',
-      confirmLabel: 'Unduh',
+      title: tr('Unduh dari cloud?'),
+      message: tr(
+        'Data lokal akan diganti dengan data terakhir yang tersimpan di cloud '
+        'untuk akun ini.',
+      ),
+      confirmLabel: tr('Unduh'),
       destructive: false,
     );
     if (!confirmed) return;
@@ -917,7 +929,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Bahasa', style: Theme.of(context).textTheme.titleLarge),
+              Text(tr('Bahasa'), style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: AppSpacing.sm),
               for (final option in const [
                 ('id', 'Indonesia'),
@@ -971,8 +983,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Tema Aplikasi',
+              Text(tr('Tema Aplikasi'),
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -1009,8 +1020,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       showDragHandle: true,
       constraints: context.sheetConstraints,
       builder: (sheetContext) => _WidgetSheet(
-        onPin: () async {
-          final ok = await HomeWidgetService.requestPin();
+        onPin: (style) async {
+          final ok = await HomeWidgetService.requestPin(style: style);
           if (!sheetContext.mounted) return;
           Navigator.of(sheetContext).pop();
           if (!context.mounted) return;
@@ -1029,12 +1040,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           final transactions =
               ref.read(transactionsProvider).value ??
               const <TransactionDetails>[];
+          final convert = ref.read(amountConverterProvider);
           await syncHomeWidget(
             transactions: transactions,
-            convert: ref.read(amountConverterProvider),
+            convert: convert,
             balance: ref.read(totalBalanceProvider),
             walletCount: count,
             hidden: ref.read(hideBalanceProvider),
+            wallets: buildWidgetWallets(
+              balances: balances ?? const [],
+              convert: convert,
+            ),
           );
           if (!sheetContext.mounted) return;
           Navigator.of(sheetContext).pop();
@@ -1059,7 +1075,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 class _WidgetSheet extends ConsumerStatefulWidget {
   const _WidgetSheet({required this.onPin, required this.onRefresh});
 
-  final Future<void> Function() onPin;
+  final Future<void> Function(String style) onPin;
   final Future<void> Function() onRefresh;
 
   @override
@@ -1089,25 +1105,39 @@ class _WidgetSheetState extends ConsumerState<_WidgetSheet> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final palette = context.palette;
-    const designs = [
+    final designs = [
       (
         key: WidgetStyle.ringkasan,
-        label: 'Ringkasan',
-        description: 'Saldo, masuk/keluar hari ini & bulan ini',
+        label: tr('Catat Cepat'),
+        description:
+            'Total saldo, tombol keluar, masuk, foto, kamera. 2×2 tambah harian, 2×3 tambah bulanan.',
         icon: Icons.dashboard_customize_outlined,
       ),
       (
         key: WidgetStyle.grafik,
-        label: 'Grafik',
-        description: 'Saldo dengan grafik 7 hari terakhir',
+        label: tr('Grafik Arus Kas'),
+        description:
+            'Total saldo, grafik harian dan bulanan dengan angka masuk dan '
+            'keluar, catatan grafik, serta tombol masuk dan keluar.',
         icon: Icons.bar_chart,
       ),
       (
         key: WidgetStyle.minimal,
-        label: 'Minimal',
-        description: 'Hanya saldo dan tombol tampilkan saldo',
+        label: tr('Saldo Minimal'),
+        description:
+            'Total saldo, daftar beberapa dompet, serta tombol pemasukan dan '
+            'pengeluaran.',
         icon: Icons.crop_square,
       ),
+      if (HomeWidgetService.isAndroid)
+        (
+          key: WidgetStyle.riwayat,
+          label: tr('Histori'),
+          description:
+              'Tombol pemasukan dan pengeluaran beserta riwayat transaksi '
+              'terakhir.',
+          icon: Icons.history,
+        ),
     ];
     return SafeArea(
       child: SingleChildScrollView(
@@ -1121,7 +1151,7 @@ class _WidgetSheetState extends ConsumerState<_WidgetSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Widget Layar Utama', style: text.titleLarge),
+            Text(tr('Widget Layar Utama'), style: text.titleLarge),
             const SizedBox(height: AppSpacing.xs),
             Text(
               HomeWidgetService.isAndroid
@@ -1138,44 +1168,37 @@ class _WidgetSheetState extends ConsumerState<_WidgetSheet> {
               style: text.bodySmall,
             ),
             const SizedBox(height: AppSpacing.lg),
-            Text('Pilih desain widget', style: text.labelLarge),
+            Text(tr('Pilih desain widget'), style: text.labelLarge),
             const SizedBox(height: AppSpacing.sm),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (var i = 0; i < designs.length; i++) ...[
-                  if (i > 0) const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: _WidgetDesignCard(
-                      label: designs[i].label,
-                      description: designs[i].description,
-                      icon: designs[i].icon,
-                      selected: _style == designs[i].key,
-                      onTap: () => _selectStyle(designs[i].key),
-                    ),
-                  ),
-                ],
-              ],
-            ),
+            for (var i = 0; i < designs.length; i++) ...[
+              if (i > 0) const SizedBox(height: AppSpacing.sm),
+              _WidgetDesignCard(
+                keyName: designs[i].key,
+                label: designs[i].label,
+                description: designs[i].description,
+                icon: designs[i].icon,
+                selected: _style == designs[i].key,
+                onTap: () => _selectStyle(designs[i].key),
+              ),
+            ],
             const SizedBox(height: AppSpacing.lg),
             if (HomeWidgetService.isAndroid)
               FilledButton.icon(
-                onPressed: widget.onPin,
+                onPressed: () => widget.onPin(_style),
                 icon: const Icon(Icons.widgets_outlined, size: 18),
-                label: const Text('Tambahkan Widget'),
+                label: Text(tr('Tambahkan Widget')),
               ),
             if (HomeWidgetService.isAndroid)
               const SizedBox(height: AppSpacing.sm),
             OutlinedButton.icon(
               onPressed: widget.onRefresh,
               icon: const Icon(Icons.refresh, size: 18),
-              label: const Text('Perbarui Data Widget'),
+              label: Text(tr('Perbarui Data Widget')),
             ),
             const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Di Android, widget juga dapat ditambahkan lewat layar utama: '
+            Text(tr('Di Android, widget juga dapat ditambahkan lewat layar utama: '
               'tahan area kosong → Widget → Finora. Ukuran widget menyesuaikan '
-              'ruang yang tersedia di layar utama.',
+              'ruang yang tersedia di layar utama.'),
               style: text.bodySmall?.copyWith(color: palette.textSecondary),
             ),
           ],
@@ -1187,6 +1210,7 @@ class _WidgetSheetState extends ConsumerState<_WidgetSheet> {
 
 class _WidgetDesignCard extends StatelessWidget {
   const _WidgetDesignCard({
+    required this.keyName,
     required this.label,
     required this.description,
     required this.icon,
@@ -1194,6 +1218,7 @@ class _WidgetDesignCard extends StatelessWidget {
     required this.onTap,
   });
 
+  final String keyName;
   final String label;
   final String description;
   final IconData icon;
@@ -1207,13 +1232,13 @@ class _WidgetDesignCard extends StatelessWidget {
     return Material(
       color: selected
           ? palette.primary.withValues(alpha: 0.12)
-          : palette.surfaceElevated,
+          : palette.surface,
       borderRadius: BorderRadius.circular(AppRadius.card),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadius.card),
         child: Container(
-          padding: const EdgeInsets.all(AppSpacing.sm),
+          padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadius.card),
             border: Border.all(
@@ -1221,38 +1246,195 @@ class _WidgetDesignCard extends StatelessWidget {
               width: selected ? 1.5 : 1,
             ),
           ),
-          child: Column(
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Icon(
-                    icon,
-                    size: 20,
-                    color: selected ? palette.primary : palette.textSecondary,
-                  ),
-                  const Spacer(),
-                  if (selected)
-                    Icon(
-                      Icons.check_circle,
-                      size: 18,
-                      color: palette.primary,
+              _WidgetMiniPreview(style: keyName),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: Text(label, style: text.titleSmall)),
+                        if (selected)
+                          Icon(
+                            Icons.check_circle,
+                            size: 18,
+                            color: palette.primary,
+                          ),
+                      ],
                     ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(label, style: text.titleSmall),
-              const SizedBox(height: 2),
-              Text(
-                description,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: text.bodySmall?.copyWith(color: palette.textSecondary),
+                    const SizedBox(height: 2),
+                    Text(
+                      description,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodySmall?.copyWith(
+                        color: palette.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Small live preview of each home screen widget design.
+class _WidgetMiniPreview extends StatelessWidget {
+  const _WidgetMiniPreview({required this.style});
+
+  final String style;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final income = palette.income;
+    final expense = palette.expense;
+    final primary = palette.primary;
+    final incomeColor = income;
+    Widget pill(Color color) => Expanded(
+      child: Container(
+        height: 13,
+        margin: const EdgeInsets.symmetric(horizontal: 1.5),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.28),
+          borderRadius: BorderRadius.circular(4),
+        ),
+      ),
+    );
+    Widget balanceLine() => Container(
+      width: 46,
+      height: 7,
+      decoration: BoxDecoration(
+        color: palette.textPrimary,
+        borderRadius: BorderRadius.circular(4),
+      ),
+    );
+    Widget buttonRow() => Row(children: [pill(expense), pill(income)]);
+    Widget bars({bool withAmounts = false}) => Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        for (var i = 0; i < 5; i++)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 1.5),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (withAmounts)
+                    Container(
+                      height: 3,
+                      margin: const EdgeInsets.only(bottom: 2),
+                      decoration: BoxDecoration(
+                        color: palette.textDisabled,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Container(
+                          height: 4.0 + (i % 3) * 3,
+                          decoration: BoxDecoration(
+                            color: incomeColor,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 1),
+                      Expanded(
+                        child: Container(
+                          height: 3.0 + ((i + 1) % 3) * 3,
+                          decoration: BoxDecoration(
+                            color: expense,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+    final content = switch (style) {
+      WidgetStyle.grafik => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          balanceLine(),
+          const SizedBox(height: 3),
+          bars(withAmounts: true),
+          const SizedBox(height: 3),
+          bars(withAmounts: true),
+          const SizedBox(height: 4),
+          buttonRow(),
+        ],
+      ),
+      WidgetStyle.minimal => Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          balanceLine(),
+          const SizedBox(height: 4),
+          Row(children: [pill(primary), pill(primary)]),
+          const SizedBox(height: 4),
+          buttonRow(),
+        ],
+      ),
+      WidgetStyle.riwayat => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          balanceLine(),
+          const SizedBox(height: 4),
+          Row(children: [pill(income), pill(expense)]),
+          const SizedBox(height: 3),
+          Row(children: [pill(primary), pill(primary)]),
+          const SizedBox(height: 3),
+          Row(children: [pill(income), pill(expense)]),
+        ],
+      ),
+      _ => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          balanceLine(),
+          const SizedBox(height: 4),
+          Row(children: [pill(income), pill(expense)]),
+          const SizedBox(height: 3),
+          Row(children: [pill(primary), pill(primary)]),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              pill(expense),
+              pill(income),
+              pill(primary),
+              pill(primary),
+            ],
+          ),
+        ],
+      ),
+    };
+    return Container(
+      width: 104,
+      height: 74,
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: palette.background,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: palette.border),
+      ),
+      child: content,
     );
   }
 }
@@ -1367,7 +1549,7 @@ class _UpdateSheetState extends ConsumerState<_UpdateSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Periksa Pembaruan', style: text.titleLarge),
+              Text(tr('Periksa Pembaruan'), style: text.titleLarge),
               const SizedBox(height: AppSpacing.xs),
               Text(
                 'Versi terpasang: v$appVersion ($appBuild)',
@@ -1396,11 +1578,11 @@ class _UpdateSheetState extends ConsumerState<_UpdateSheet> {
                   TextField(
                     controller: _urlController,
                     keyboardType: TextInputType.url,
-                    decoration: const InputDecoration(
-                      labelText: 'Alamat server pembaruan',
-                      hintText: 'https://aplikasi-anda.vercel.app',
+                    decoration: InputDecoration(
+                      labelText: tr('Alamat server pembaruan'),
+                      hintText: tr('https://aplikasi-anda.vercel.app'),
                       helperText:
-                          'Isi alamat aplikasi di Vercel atau URL /api/version.',
+                          tr('Isi alamat aplikasi di Vercel atau URL /api/version.'),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
@@ -1408,7 +1590,7 @@ class _UpdateSheetState extends ConsumerState<_UpdateSheet> {
                 FilledButton.icon(
                   onPressed: _saveEndpointAndCheck,
                   icon: const Icon(Icons.refresh, size: 18),
-                  label: const Text('Coba Lagi'),
+                  label: Text(tr('Coba Lagi')),
                 ),
               ],
               if (!_loading && _error == null && result != null) ...[
@@ -1418,9 +1600,8 @@ class _UpdateSheetState extends ConsumerState<_UpdateSheet> {
                       Icon(Icons.verified_outlined, color: palette.income),
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
-                        child: Text(
-                          'Aplikasi sudah menggunakan versi terbaru '
-                          '(v${result.latest.version}).',
+                        child: Text(tr('Aplikasi sudah menggunakan versi terbaru '
+                          '(v${result.latest.version}).'),
                           style: text.bodyMedium,
                         ),
                       ),
@@ -1467,9 +1648,8 @@ class _UpdateSheetState extends ConsumerState<_UpdateSheet> {
                   ),
                   if (kIsWeb) ...[
                     const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      'Di web, pembaruan berjalan otomatis saat halaman '
-                      'dimuat ulang. Tombol ini membuka file APK terbaru.',
+                    Text(tr('Di web, pembaruan berjalan otomatis saat halaman '
+                      'dimuat ulang. Tombol ini membuka file APK terbaru.'),
                       style: text.bodySmall?.copyWith(
                         color: palette.textSecondary,
                       ),
@@ -1484,7 +1664,7 @@ class _UpdateSheetState extends ConsumerState<_UpdateSheet> {
               const SizedBox(height: AppSpacing.md),
               OutlinedButton(
                 onPressed: _downloading ? null : _check,
-                child: const Text('Periksa Ulang'),
+                child: Text(tr('Periksa Ulang')),
               ),
             ],
           ),
@@ -1494,42 +1674,135 @@ class _UpdateSheetState extends ConsumerState<_UpdateSheet> {
   }
 }
 
-class _SettingsGroup extends StatelessWidget {
+/// Theme picker shown inline like Catat-in: Sistem / Terang / Gelap.
+class _ThemeSelector extends ConsumerWidget {
+  const _ThemeSelector({required this.current});
+
+  final ThemeMode current;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = context.palette;
+    final text = Theme.of(context).textTheme;
+    const options = [
+      (ThemeMode.system, 'Sistem', Icons.brightness_auto_outlined),
+      (ThemeMode.light, 'Terang', Icons.light_mode_outlined),
+      (ThemeMode.dark, 'Gelap', Icons.dark_mode_outlined),
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Row(
+        children: [
+          for (var i = 0; i < options.length; i++) ...[
+            if (i > 0) const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AppRadius.input),
+                onTap: () =>
+                    ref.read(themeModeProvider.notifier).setMode(options[i].$1),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    color: current == options[i].$1
+                        ? palette.primary.withValues(alpha: 0.16)
+                        : palette.surface,
+                    borderRadius: BorderRadius.circular(AppRadius.input),
+                    border: Border.all(
+                      color: current == options[i].$1
+                          ? palette.primary
+                          : palette.border,
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      Icon(
+                        options[i].$3,
+                        size: 20,
+                        color: current == options[i].$1
+                            ? palette.primary
+                            : palette.textSecondary,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        options[i].$2,
+                        style: text.bodySmall?.copyWith(
+                          color: current == options[i].$1
+                              ? palette.primary
+                              : palette.textSecondary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingsGroup extends StatefulWidget {
   const _SettingsGroup({required this.title, required this.children});
 
   final String title;
   final List<Widget> children;
 
   @override
+  State<_SettingsGroup> createState() => _SettingsGroupState();
+}
+
+class _SettingsGroupState extends State<_SettingsGroup> {
+  bool _expanded = true;
+
+  @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final text = Theme.of(context).textTheme;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(
-            left: AppSpacing.xs,
-            bottom: AppSpacing.sm,
-          ),
-          child: Text(
-            title.toUpperCase(),
-            style: text.labelSmall?.copyWith(
-              letterSpacing: 0.8,
-              fontWeight: FontWeight.w600,
+        InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.input),
+          onTap: () => setState(() => _expanded = !_expanded),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xs,
+              vertical: AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.title.toUpperCase(),
+                    style: text.labelMedium?.copyWith(
+                      color: palette.primary,
+                      letterSpacing: 0.6,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Icon(
+                  _expanded
+                      ? Icons.keyboard_arrow_up_rounded
+                      : Icons.keyboard_arrow_down_rounded,
+                  color: palette.primary,
+                  size: 22,
+                ),
+              ],
             ),
           ),
         ),
-        AppCard(
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              for (var i = 0; i < children.length; i++) ...[
-                if (i > 0) const Divider(height: 1),
-                children[i],
-              ],
-            ],
+        if (_expanded)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: widget.children,
+            ),
           ),
-        ),
       ],
     );
   }
@@ -1558,40 +1831,39 @@ class _SettingsTile extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return InkWell(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.input),
       child: Padding(
         padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.md,
+          horizontal: AppSpacing.xs,
+          vertical: 11,
         ),
         child: Row(
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(AppRadius.iconContainer),
-              ),
-              child: Icon(icon, size: 18, color: color),
+            SizedBox(
+              width: 28,
+              child: Icon(icon, size: 21, color: color),
             ),
-            const SizedBox(width: AppSpacing.md),
+            const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     title,
-                    style: text.titleMedium?.copyWith(
+                    style: text.titleSmall?.copyWith(
                       color: palette.textPrimary,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   if (subtitle != null) ...[
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 1),
                     Text(
                       subtitle!,
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
-                      style: text.bodySmall,
+                      style: text.bodySmall?.copyWith(
+                        color: palette.textSecondary,
+                      ),
                     ),
                   ],
                 ],
@@ -1691,7 +1963,7 @@ class _AccountDialogState extends State<_AccountDialog> {
             keyboardType: TextInputType.emailAddress,
             autocorrect: false,
             textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(labelText: 'Email'),
+            decoration: InputDecoration(labelText: tr('Email')),
           ),
           const SizedBox(height: AppSpacing.md),
           TextField(
@@ -1699,7 +1971,7 @@ class _AccountDialogState extends State<_AccountDialog> {
             obscureText: true,
             textInputAction: TextInputAction.done,
             decoration: InputDecoration(
-              labelText: 'Kata sandi',
+              labelText: tr('Kata sandi'),
               errorText: _error,
             ),
             onSubmitted: (_) => _submit(),
@@ -1709,9 +1981,9 @@ class _AccountDialogState extends State<_AccountDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Batal'),
+          child: Text(tr('Batal')),
         ),
-        FilledButton(onPressed: _submit, child: const Text('Simpan')),
+        FilledButton(onPressed: _submit, child: Text(tr('Simpan'))),
       ],
     );
   }
@@ -1821,7 +2093,7 @@ class _RatesSheetState extends ConsumerState<_RatesSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Kurs Mata Uang', style: text.titleLarge),
+              Text(tr('Kurs Mata Uang'), style: text.titleLarge),
               const SizedBox(height: AppSpacing.xs),
               Text(
                 'Isi berapa $_primary untuk 1 unit mata uang asing. '
@@ -1919,7 +2191,7 @@ class _PinDialogState extends State<_PinDialog> {
         maxLength: AppLock.maxLength,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         decoration: InputDecoration(
-          labelText: 'PIN',
+          labelText: tr('PIN'),
           errorText: _error,
           counterText: '',
         ),
@@ -1928,9 +2200,9 @@ class _PinDialogState extends State<_PinDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Batal'),
+          child: Text(tr('Batal')),
         ),
-        FilledButton(onPressed: _submit, child: const Text('Simpan')),
+        FilledButton(onPressed: _submit, child: Text(tr('Simpan'))),
       ],
     );
   }

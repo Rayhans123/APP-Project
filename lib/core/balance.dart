@@ -1,3 +1,4 @@
+import 'currencies.dart';
 import 'db/database.dart';
 
 /// Computes the running balance of every wallet from its initial balance and
@@ -37,4 +38,17 @@ List<WalletBalance> computeWalletBalances(
         balance: wallet.initialBalance + (delta[wallet.id] ?? 0),
       ),
   ];
+}
+
+/// Sums all wallet balances in the primary (global) currency. Each wallet is
+/// converted from its own currency first, so wallets with different
+/// currencies are never added as raw numbers.
+int computeTotalBalance(
+  Iterable<WalletBalance> balances,
+  AmountConverter convert,
+) {
+  return balances.fold<int>(
+    0,
+    (sum, item) => sum + convert(item.balance, item.wallet.currencyCode),
+  );
 }

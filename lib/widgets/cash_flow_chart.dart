@@ -5,6 +5,7 @@ import '../app/theme/app_colors.dart';
 import '../app/theme/app_theme.dart';
 import '../core/format.dart';
 import '../core/reports.dart';
+import '../core/localization.dart';
 
 /// Grouped bar chart comparing income and expense for each period bucket.
 ///
@@ -40,7 +41,7 @@ class CashFlowBarChart extends StatelessWidget {
       child: SizedBox(
         height: height,
         child: Semantics(
-          label: 'Grafik batang pemasukan dan pengeluaran',
+          label: tr('Grafik batang pemasukan dan pengeluaran'),
           child: BarChart(
             BarChartData(
               maxY: maxY,

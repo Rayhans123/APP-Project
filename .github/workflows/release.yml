@@ -1,0 +1,109 @@
+name: Release APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Read version from pubspec
+        id: version
+        run: |
+          version="$(grep -E '^version:' pubspec.yaml | head -1 | sed -E 's/version:[[:space:]]*//; s/\+.*//')"
+          build="$(grep -E '^version:' pubspec.yaml | head -1 | sed -E 's/.*\+//')"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "build=${build}" >> "$GITHUB_OUTPUT"
+
+      - name: Decode release keystore (optional)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/keystore.jks
+            cat > android/key.properties <<EOF
+            storePassword=${ANDROID_KEYSTORE_PASSWORD}
+            keyPassword=${ANDROID_KEY_PASSWORD}
+            keyAlias=${ANDROID_KEY_ALIAS}
+            storeFile=keystore.jks
+            EOF
+            echo "Release keystore configured."
+          else
+            echo "ANDROID_KEYSTORE_BASE64 not set; build will use the debug signing key."
+          fi
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build release APK
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          RATES_API_URL: ${{ secrets.RATES_API_URL }}
+          UPDATE_API_URL: ${{ secrets.UPDATE_API_URL }}
+        run: |
+          args=(
+            build apk --release
+            --dart-define=APP_VERSION=${{ steps.version.outputs.version }}
+            --dart-define=APP_BUILD=${{ steps.version.outputs.build }}
+          )
+          for name in SUPABASE_URL SUPABASE_ANON_KEY RATES_API_URL UPDATE_API_URL; do
+            value="${!name}"
+            if [ -n "$value" ]; then
+              args+=("--dart-define=${name}=${value}")
+            fi
+          done
+          flutter "${args[@]}"
+          mkdir -p release
+          cp build/app/outputs/flutter-apk/app-release.apk release/finora.apk
+          cp build/app/outputs/flutter-apk/app-release.apk \
+            "release/finora-${{ steps.version.outputs.version }}.apk"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" = "tag" ]; then
+            tag="$REF_NAME"
+          else
+            tag="v${VERSION}"
+          fi
+          assets=(
+            "release/finora.apk"
+            "release/finora-${VERSION}.apk"
+          )
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "${assets[@]}" --clobber
+          else
+            gh release create "$tag" "${assets[@]}" \
+              --title "Finora ${tag}" \
+              --notes "Rilis Finora ${tag} (build ${{ steps.version.outputs.build }})." \
+              --target "${GITHUB_SHA}"
+          fi

@@ -11,6 +11,7 @@ import '../../core/format.dart';
 import '../../core/investments.dart';
 import '../../core/providers.dart';
 import '../../widgets/app_widgets.dart';
+import '../../core/localization.dart';
 
 class InvestmentsScreen extends ConsumerWidget {
   const InvestmentsScreen({super.key});
@@ -22,12 +23,12 @@ class InvestmentsScreen extends ConsumerWidget {
     final investmentsAsync = ref.watch(allInvestmentsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Investasi')),
+      appBar: AppBar(title: Text(tr('Investasi'))),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'fab-investments',
         onPressed: () => _showForm(context),
         icon: const Icon(Icons.add),
-        label: const Text('Tambah'),
+        label: Text(tr('Tambah')),
       ),
       body: investmentsAsync.when(
         loading: () => const AppLoading(),
@@ -46,11 +47,11 @@ class InvestmentsScreen extends ConsumerWidget {
               children: [
                 AppEmptyState(
                   icon: Icons.trending_up,
-                  title: 'Belum ada investasi',
+                  title: tr('Belum ada investasi'),
                   message:
                       'Catat saham, reksa dana, emas, atau aset lain untuk '
                       'melihat nilai dan keuntungannya.',
-                  actionLabel: 'Tambah investasi',
+                  actionLabel: tr('Tambah investasi'),
                   onAction: () => _showForm(context),
                 ),
               ],
@@ -72,8 +73,8 @@ class InvestmentsScreen extends ConsumerWidget {
                   border: true,
                   child: AppEmptyState(
                     icon: Icons.inventory_2_outlined,
-                    title: 'Tidak ada investasi aktif',
-                    message: 'Tambahkan aset baru atau pulihkan arsip.',
+                    title: tr('Tidak ada investasi aktif'),
+                    message: tr('Tambahkan aset baru atau pulihkan arsip.'),
                     compact: true,
                   ),
                 )
@@ -189,7 +190,7 @@ class _InvestmentSummaryCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Nilai Portofolio', style: text.bodySmall),
+          Text(tr('Nilai Portofolio'), style: text.bodySmall),
           const SizedBox(height: AppSpacing.xs),
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -282,18 +283,18 @@ class _InvestmentCard extends StatelessWidget {
                 ),
               ),
               PopupMenuButton<String>(
-                tooltip: 'Opsi investasi',
+                tooltip: tr('Opsi investasi'),
                 icon: Icon(Icons.more_vert, color: palette.textSecondary),
                 onSelected: (value) {
                   if (value == 'edit') onEdit();
                   if (value == 'archive') onArchive();
                 },
                 itemBuilder: (context) => [
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'edit',
                     child: ListTile(
                       leading: Icon(Icons.edit_outlined, size: 20),
-                      title: Text('Edit'),
+                      title: Text(tr('Edit')),
                       contentPadding: EdgeInsets.zero,
                     ),
                   ),
@@ -321,7 +322,7 @@ class _InvestmentCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Nilai sekarang', style: text.bodySmall),
+                    Text(tr('Nilai sekarang'), style: text.bodySmall),
                     const SizedBox(height: 2),
                     FittedBox(
                       fit: BoxFit.scaleDown,
@@ -339,7 +340,7 @@ class _InvestmentCard extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text('Modal', style: text.bodySmall),
+                  Text(tr('Modal'), style: text.bodySmall),
                   const SizedBox(height: 2),
                   Text(formatMoney(item.invested, item.investment.currencyCode), style: text.bodyMedium),
                 ],
@@ -499,19 +500,19 @@ class _InvestmentFormSheetState extends ConsumerState<_InvestmentFormSheet> {
                 style: text.titleLarge,
               ),
               const SizedBox(height: AppSpacing.xl),
-              Text('Nama investasi', style: text.labelLarge),
+              Text(tr('Nama investasi'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _nameController,
                 maxLength: 80,
                 decoration: InputDecoration(
-                  hintText: 'Contoh: Reksa Dana Pasar Uang',
+                  hintText: tr('Contoh: Reksa Dana Pasar Uang'),
                   errorText: _nameError,
                   counterText: '',
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Jenis investasi', style: text.labelLarge),
+              Text(tr('Jenis investasi'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               Wrap(
                 spacing: AppSpacing.sm,
@@ -528,27 +529,27 @@ class _InvestmentFormSheetState extends ConsumerState<_InvestmentFormSheet> {
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Modal awal', style: text.labelLarge),
+              Text(tr('Modal awal'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _investedController,
                 keyboardType: TextInputType.number,
                 inputFormatters: const [RupiahInputFormatter()],
                 decoration: InputDecoration(
-                  hintText: '0',
+                  hintText: tr('0'),
                   prefixText: currencyInfo(_currencyCode).symbol,
                   errorText: _investedError,
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Nilai sekarang', style: text.labelLarge),
+              Text(tr('Nilai sekarang'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _valueController,
                 keyboardType: TextInputType.number,
                 inputFormatters: const [RupiahInputFormatter()],
                 decoration: InputDecoration(
-                  hintText: '0',
+                  hintText: tr('0'),
                   prefixText: currencyInfo(_currencyCode).symbol,
                   errorText: _valueError,
                 ),
@@ -559,7 +560,7 @@ class _InvestmentFormSheetState extends ConsumerState<_InvestmentFormSheet> {
                 onChanged: (code) => setState(() => _currencyCode = code),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Catatan (opsional)', style: text.labelLarge),
+              Text(tr('Catatan (opsional)'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _noteController,

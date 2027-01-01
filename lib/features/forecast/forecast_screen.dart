@@ -8,6 +8,7 @@ import '../../core/forecast.dart';
 import '../../core/format.dart';
 import '../../core/providers.dart';
 import '../../widgets/app_widgets.dart';
+import '../../core/localization.dart';
 
 class ForecastScreen extends ConsumerWidget {
   const ForecastScreen({super.key});
@@ -17,7 +18,7 @@ class ForecastScreen extends ConsumerWidget {
     final forecastAsync = ref.watch(forecastProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Perkiraan Keuangan')),
+      appBar: AppBar(title: Text(tr('Perkiraan Keuangan'))),
       body: forecastAsync.when(
         loading: () => const AppLoading(),
         error: (error, _) => AppErrorState(message: '$error'),
@@ -36,7 +37,7 @@ class ForecastScreen extends ConsumerWidget {
                 border: true,
                 child: AppEmptyState(
                   icon: Icons.query_stats,
-                  title: 'Estimasi belum tersedia',
+                  title: tr('Estimasi belum tersedia'),
                   message:
                       'Catat pemasukan dan pengeluaran minimal satu bulan agar '
                       'perkiraan dapat dihitung.',
@@ -153,7 +154,7 @@ class _EstimateCard extends StatelessWidget {
                 color: palette.textSecondary,
               ),
               const SizedBox(width: AppSpacing.xs),
-              Expanded(child: Text('Saldo saat ini', style: text.bodySmall)),
+              Expanded(child: Text(tr('Saldo saat ini'), style: text.bodySmall)),
               AmountText(
                 amount: forecast.currentBalance,
                 style: text.titleMedium,
@@ -182,19 +183,19 @@ class _AssumptionCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _Row(
-            label: 'Rata-rata pemasukan',
+            label: tr('Rata-rata pemasukan'),
             value: formatRupiah(forecast.averageIncome),
             color: palette.income,
           ),
           const SizedBox(height: AppSpacing.md),
           _Row(
-            label: 'Rata-rata pengeluaran',
+            label: tr('Rata-rata pengeluaran'),
             value: formatRupiah(forecast.averageExpense),
             color: palette.expense,
           ),
           const Divider(height: AppSpacing.xxl),
           _Row(
-            label: 'Selisih rata-rata per bulan',
+            label: tr('Selisih rata-rata per bulan'),
             value: formatRupiah(net),
             color: net < 0 ? palette.error : palette.textPrimary,
             emphasize: true,
@@ -298,7 +299,7 @@ class _ChartCard extends StatelessWidget {
           SizedBox(
             height: 200,
             child: Semantics(
-              label: 'Grafik garis saldo aktual dan proyeksi saldo beberapa bulan ke depan',
+              label: tr('Grafik garis saldo aktual dan proyeksi saldo beberapa bulan ke depan'),
               child: LineChart(
                 LineChartData(
                   minY: minY,

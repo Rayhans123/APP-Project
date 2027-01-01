@@ -11,6 +11,7 @@ import '../../core/planning.dart';
 import '../../core/providers.dart';
 import '../../widgets/app_widgets.dart';
 import 'budget_form_sheet.dart';
+import '../../core/localization.dart';
 
 class BudgetsScreen extends ConsumerWidget {
   const BudgetsScreen({super.key});
@@ -22,8 +23,8 @@ class BudgetsScreen extends ConsumerWidget {
   ) async {
     final confirmed = await showConfirmDialog(
       context,
-      title: 'Hapus anggaran?',
-      message: 'Anggaran untuk kategori ini dihapus. Transaksi dan saldo tidak berubah.',
+      title: tr('Hapus anggaran?'),
+      message: tr('Anggaran untuk kategori ini dihapus. Transaksi dan saldo tidak berubah.'),
     );
     if (!confirmed) return;
     await ref.read(databaseProvider).deleteBudget(budget.id);
@@ -38,12 +39,12 @@ class BudgetsScreen extends ConsumerWidget {
     final progress = ref.watch(budgetProgressProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Anggaran')),
+      appBar: AppBar(title: Text(tr('Anggaran'))),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'fab-budgets',
         onPressed: () => showBudgetFormSheet(context),
         icon: const Icon(Icons.add),
-        label: const Text('Anggaran'),
+        label: Text(tr('Anggaran')),
       ),
       body: progress.when(
         loading: () => const AppLoading(),
@@ -55,9 +56,9 @@ class BudgetsScreen extends ConsumerWidget {
               children: [
                 AppEmptyState(
                   icon: Icons.savings_outlined,
-                  title: 'Belum ada anggaran',
-                  message: 'Tetapkan batas pengeluaran per kategori, mingguan atau bulanan, untuk memantau penggunaannya.',
-                  actionLabel: 'Buat anggaran',
+                  title: tr('Belum ada anggaran'),
+                  message: tr('Tetapkan batas pengeluaran per kategori, mingguan atau bulanan, untuk memantau penggunaannya.'),
+                  actionLabel: tr('Buat anggaran'),
                   onAction: () => showBudgetFormSheet(context),
                 ),
               ],
@@ -101,13 +102,13 @@ class BudgetsScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: AppSpacing.md),
                     _AmountRow(
-                      label: 'Total anggaran',
+                      label: tr('Total anggaran'),
                       amount: totalLimit,
                       color: palette.textPrimary,
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     _AmountRow(
-                      label: 'Total terpakai',
+                      label: tr('Total terpakai'),
                       amount: totalSpent,
                       color: palette.expense,
                     ),
@@ -264,18 +265,18 @@ class _BudgetCard extends StatelessWidget {
                 ),
               ),
               PopupMenuButton<String>(
-                tooltip: 'Opsi anggaran',
+                tooltip: tr('Opsi anggaran'),
                 icon: Icon(Icons.more_vert, color: palette.textSecondary),
                 onSelected: (value) {
                   if (value == 'edit') onEdit();
                   if (value == 'delete') onDelete();
                 },
-                itemBuilder: (context) => const [
+                itemBuilder: (context) => [
                   PopupMenuItem(
                     value: 'edit',
                     child: ListTile(
                       leading: Icon(Icons.edit_outlined, size: 20),
-                      title: Text('Edit'),
+                      title: Text(tr('Edit')),
                       contentPadding: EdgeInsets.zero,
                     ),
                   ),
@@ -283,7 +284,7 @@ class _BudgetCard extends StatelessWidget {
                     value: 'delete',
                     child: ListTile(
                       leading: Icon(Icons.delete_outline, size: 20),
-                      title: Text('Hapus'),
+                      title: Text(tr('Hapus')),
                       contentPadding: EdgeInsets.zero,
                     ),
                   ),

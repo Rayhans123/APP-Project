@@ -478,6 +478,36 @@ class AppDatabase extends _$AppDatabase {
         WalletsCompanion(archived: Value(archived)),
       );
 
+  /// Deletes a wallet and every record that belongs to it: transactions,
+  /// savings contributions linked to those transactions, recurring rules,
+  /// and templates. Templates keep working with no wallet selected.
+  Future<void> deleteWallet(int id) async {
+    await transaction(() async {
+      final entries = await (select(transactionEntries)..where(
+            (t) => t.walletId.equals(id) | t.toWalletId.equals(id),
+          ))
+          .get();
+      final entryIds = entries.map((e) => e.id).toList();
+      if (entryIds.isNotEmpty) {
+        await (delete(savingsContributions)..where(
+              (c) => c.entryId.isIn(entryIds),
+            ))
+            .go();
+      }
+      await (delete(savingsContributions)..where((c) => c.walletId.equals(id)))
+          .go();
+      await (delete(transactionEntries)..where(
+            (t) => t.walletId.equals(id) | t.toWalletId.equals(id),
+          ))
+          .go();
+      await (delete(recurringTransactions)..where((r) => r.walletId.equals(id)))
+          .go();
+      await (update(transactionTemplates)..where((t) => t.walletId.equals(id)))
+          .write(const TransactionTemplatesCompanion(walletId: Value(null)));
+      await (delete(wallets)..where((w) => w.id.equals(id))).go();
+    });
+  }
+
   Stream<List<Category>> watchCategories({bool includeArchived = true}) {
     final query = select(categories)
       ..where(

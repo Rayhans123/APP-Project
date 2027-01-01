@@ -82,27 +82,49 @@ final ratesUpdatedAtProvider =
 
 class ExchangeRatesController extends Notifier<Map<String, double>> {
   static const _key = 'currency_rates';
+  static const _primaryKey = 'currency_rates_primary';
 
   @override
   Map<String, double> build() {
     final primary = ref.watch(primaryCurrencyProvider);
     final fallback = fallbackRatesFor(primary);
-    final raw = ref.watch(sharedPreferencesProvider).getString(_key);
+    final prefs = ref.watch(sharedPreferencesProvider);
+    final raw = prefs.getString(_key);
     if (raw == null || raw.isEmpty) return fallback;
     try {
       final decoded = jsonDecode(raw);
       if (decoded is Map && decoded.isNotEmpty) {
-        // Keep every supported currency convertible: stored rates win, and
-        // any currency that is still missing falls back to the market table.
-        return {
-          ...fallback,
+        final stored = <String, double>{
           for (final entry in decoded.entries)
-            if ((entry.value as num).toDouble() > 0)
+            if (entry.value is num && (entry.value as num).toDouble() > 0)
               entry.key.toString(): (entry.value as num).toDouble(),
         };
+        // Saved rates belong to the primary currency they were fetched for.
+        // Re-base them when the primary changed so values never use a stale
+        // base. Without a saved base, keep old installs working as before.
+        final savedBase = prefs.getString(_primaryKey)?.toUpperCase();
+        final Map<String, double> normalized;
+        if (savedBase != null && savedBase.isNotEmpty && savedBase != primary) {
+          final rebased = rebaseRates(
+            oldPrimary: savedBase,
+            newPrimary: primary,
+            oldRates: stored,
+          );
+          normalized = rebased.isEmpty ? fallback : rebased;
+        } else {
+          normalized = stored;
+        }
+        // Keep every supported currency convertible: stored/live rates win,
+        // and any currency that is still missing falls back to the market
+        // table so an amount is never treated as 1:1 across currencies.
+        return {...fallback, ...normalized};
       }
     } catch (_) {}
     return fallback;
+  }
+
+  Future<void> _saveBasePrimary(String primary) async {
+    await ref.read(sharedPreferencesProvider).setString(_primaryKey, primary);
   }
 
   Future<void> setRate(String code, double rate) async {
@@ -113,7 +135,9 @@ class ExchangeRatesController extends Notifier<Map<String, double>> {
       next[code] = rate;
     }
     state = next;
-    await ref.read(sharedPreferencesProvider).setString(_key, jsonEncode(next));
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setString(_key, jsonEncode(next));
+    await _saveBasePrimary(ref.read(primaryCurrencyProvider));
   }
 
   /// Replaces every stored rate at once, e.g. after fetching the latest rates
@@ -134,6 +158,7 @@ class ExchangeRatesController extends Notifier<Map<String, double>> {
       ref.read(ratesUpdatedAtProvider.notifier).set(null);
     } else {
       await prefs.setString(_key, jsonEncode(next));
+      await _saveBasePrimary(ref.read(primaryCurrencyProvider));
       if (markUpdated) {
         ref
             .read(ratesUpdatedAtProvider.notifier)
@@ -146,7 +171,7 @@ class ExchangeRatesController extends Notifier<Map<String, double>> {
   /// Returns true when new rates were saved. Does nothing when live rates are
   /// not available on this platform.
   Future<bool> refreshIfStale({
-    Duration maxAge = const Duration(hours: 6),
+    Duration maxAge = const Duration(minutes: 30),
     bool force = false,
   }) async {
     if (!force && !liveRatesAvailable) return false;
@@ -172,7 +197,9 @@ class ExchangeRatesController extends Notifier<Map<String, double>> {
 
   Future<void> clear() async {
     state = fallbackRatesFor(ref.read(primaryCurrencyProvider));
-    await ref.read(sharedPreferencesProvider).remove(_key);
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.remove(_key);
+    await prefs.remove(_primaryKey);
     ref.read(ratesUpdatedAtProvider.notifier).set(null);
   }
 }
@@ -657,11 +684,7 @@ final previousMonthSummaryProvider = Provider<PeriodSummary>((ref) {
 final totalBalanceProvider = Provider<int>((ref) {
   final balances = ref.watch(activeWalletBalancesProvider).value ?? const [];
   final convert = ref.watch(amountConverterProvider);
-  return balances.fold<int>(
-    0,
-    (sum, item) =>
-        sum + convert(item.balance, item.wallet.currencyCode),
-  );
+  return computeTotalBalance(balances, convert);
 });
 
 final activeCategoryProvider = Provider<List<Category>>((ref) {

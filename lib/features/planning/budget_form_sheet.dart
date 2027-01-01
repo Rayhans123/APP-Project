@@ -12,6 +12,7 @@ import '../../core/format.dart';
 import '../../core/planning.dart';
 import '../../core/providers.dart';
 import '../../widgets/app_widgets.dart';
+import '../../core/localization.dart';
 
 Future<void> showBudgetFormSheet(BuildContext context, {Budget? budget}) {
   return showModalBottomSheet<void>(
@@ -179,7 +180,7 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
                 style: text.titleLarge,
               ),
               const SizedBox(height: AppSpacing.xl),
-              Text('Kategori pengeluaran', style: text.labelLarge),
+              Text(tr('Kategori pengeluaran'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               DropdownButtonFormField<int>(
                 isExpanded: true,
@@ -188,7 +189,7 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
                     : null,
                 dropdownColor: palette.surfaceElevated,
                 decoration: InputDecoration(
-                  hintText: 'Pilih kategori',
+                  hintText: tr('Pilih kategori'),
                   errorText: _categoryError,
                   prefixIcon: Icon(
                     resolveCategoryIcon(
@@ -210,14 +211,14 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
                 onChanged: (value) => setState(() => _categoryId = value),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Batas anggaran', style: text.labelLarge),
+              Text(tr('Batas anggaran'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _amountController,
                 keyboardType: TextInputType.number,
                 inputFormatters: const [RupiahInputFormatter()],
                 decoration: InputDecoration(
-                  hintText: '0',
+                  hintText: tr('0'),
                   prefixText: currencyInfo(_currencyCode).symbol,
                   errorText: _amountError,
                 ),
@@ -230,7 +231,7 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
               const SizedBox(height: AppSpacing.lg),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Bawa sisa ke periode berikutnya'),
+                title: Text(tr('Bawa sisa ke periode berikutnya')),
                 subtitle: const Text(
                   'Sisa anggaran periode lalu menambah batas periode ini.',
                 ),
@@ -238,20 +239,20 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
                 onChanged: (value) => setState(() => _rollover = value),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Batasi ke tag (opsional)', style: text.labelLarge),
+              Text(tr('Batasi ke tag (opsional)'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _tagController,
                 textInputAction: TextInputAction.done,
                 decoration: InputDecoration(
-                  hintText: 'mis. jajan',
+                  hintText: tr('mis. jajan'),
                   prefixIcon: Icon(Icons.tag, color: palette.textSecondary),
                   errorText: _tagError,
-                  helperText: 'Kosongkan untuk menghitung semua transaksi kategori ini.',
+                  helperText: tr('Kosongkan untuk menghitung semua transaksi kategori ini.'),
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Periode', style: text.labelLarge),
+              Text(tr('Periode'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               Wrap(
                 spacing: AppSpacing.sm,
@@ -271,7 +272,7 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
                 }).toList(),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Tanggal mulai', style: text.labelLarge),
+              Text(tr('Tanggal mulai'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               OutlinedButton.icon(
                 onPressed: _pickStartDate,
@@ -279,7 +280,7 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
                 label: Text(formatDate(_startDate)),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Tanggal akhir (opsional)', style: text.labelLarge),
+              Text(tr('Tanggal akhir (opsional)'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               Row(
                 children: [
@@ -297,7 +298,7 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
                   if (_endDate != null) ...[
                     const SizedBox(width: AppSpacing.sm),
                     IconButton(
-                      tooltip: 'Hapus tanggal akhir',
+                      tooltip: tr('Hapus tanggal akhir'),
                       onPressed: () => setState(() => _endDate = null),
                       icon: const Icon(Icons.close),
                     ),

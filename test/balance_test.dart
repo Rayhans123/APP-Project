@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keuangan/core/balance.dart';
+import 'package:keuangan/core/currencies.dart';
 import 'package:keuangan/core/db/database.dart';
 
 Wallet _wallet(int id, {int initialBalance = 0}) => Wallet(
@@ -73,4 +74,36 @@ void main() {
       expect(computeWalletBalances(wallets, entries).single.balance, -15000);
     },
   );
+
+  test('total balance converts every wallet into the global currency', () {
+    final wallets = [
+      _wallet(1, initialBalance: 100000),
+      Wallet(
+        id: 2,
+        name: 'USD',
+        type: WalletType.bank,
+        initialBalance: 10,
+        currencyCode: 'USD',
+        archived: false,
+        createdAt: DateTime(2026, 1, 1),
+      ),
+    ];
+    final balances = computeWalletBalances(wallets, const []);
+    final rates = fallbackRatesFor('IDR');
+    final total = computeTotalBalance(
+      balances,
+      (amount, code) => toPrimaryAmount(
+        amount: amount,
+        code: code,
+        primary: 'IDR',
+        rates: rates,
+      ),
+    );
+
+    // 10 USD at the built-in IDR rate plus 100.000 IDR.
+    expect(
+      total,
+      100000 + (10 * fallbackRate(code: 'USD', primary: 'IDR')!).round(),
+    );
+  });
 }

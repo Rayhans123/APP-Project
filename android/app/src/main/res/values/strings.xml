@@ -1,4 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_description">Ringkasan saldo, pemasukan/pengeluaran hari ini dan bulan ini, grafik, serta tombol catat cepat Finora</string>
+    <string name="widget_label_catat">Finora · Catat Cepat</string>
+    <string name="widget_label_grafik">Finora · Grafik Arus Kas</string>
+    <string name="widget_label_minimal">Finora · Saldo Minimal</string>
+    <string name="widget_label_riwayat">Finora · Histori</string>
+    <string name="widget_label_ringkasan">Finora · Catat Cepat</string>
+    <string name="widget_label_minimal_old">Finora · Saldo Minimal</string>
+    <string name="widget_description">Total saldo, tombol catat cepat, foto, kamera, serta ringkasan pemasukan dan pengeluaran harian dan bulanan</string>
+    <string name="widget_description_grafik">Total saldo, grafik arus kas harian dan bulanan, serta tombol pemasukan dan pengeluaran</string>
+    <string name="widget_description_minimal">Total saldo, daftar beberapa dompet, serta tombol pemasukan dan pengeluaran</string>
+    <string name="widget_description_riwayat">Tombol pemasukan dan pengeluaran serta riwayat transaksi terakhir</string>
+    <string name="widget_action_expense">Keluar</string>
+    <string name="widget_action_income">Masuk</string>
+    <string name="widget_action_photo">Foto</string>
+    <string name="widget_action_camera">Kamera</string>
+    <string name="widget_today_income_label">Masuk (Hari Ini)</string>
+    <string name="widget_today_expense_label">Keluar (Hari Ini)</string>
+    <string name="widget_month_income_label">Masuk (Bulan Ini)</string>
+    <string name="widget_month_expense_label">Keluar (Bulan Ini)</string>
+    <string name="widget_title_grafik">Grafik Arus Kas · Finora</string>
+    <string name="widget_title_riwayat">Histori · Finora</string>
+    <string name="widget_balance_label">Total Saldo</string>
+    <string name="widget_chart_day_description">Grafik pemasukan dan pengeluaran 7 hari terakhir</string>
+    <string name="widget_chart_month_description">Grafik pemasukan dan pengeluaran 6 bulan terakhir</string>
+    <string name="widget_chart_day_fallback">Harian · Masuk Rp0 · Keluar Rp0</string>
+    <string name="widget_chart_month_fallback">Bulanan · Masuk Rp0 · Keluar Rp0</string>
+    <string name="widget_chart_day_total">Harian · Masuk %1$s · Keluar %2$s</string>
+    <string name="widget_chart_month_total">Bulanan · Masuk %1$s · Keluar %2$s</string>
+    <string name="widget_chart_note">Grafik 7 hari &amp; 6 bulan terakhir</string>
+    <string name="widget_history_empty">Belum ada transaksi</string>
+    <string name="widget_toggle_hide">Sembunyikan saldo</string>
+    <string name="widget_toggle_show">Tampilkan saldo</string>
 </resources>

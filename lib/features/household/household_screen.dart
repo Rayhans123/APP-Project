@@ -12,6 +12,7 @@ import '../../core/household.dart';
 import '../../core/providers.dart';
 import '../../core/splits.dart';
 import '../../widgets/app_widgets.dart';
+import '../../core/localization.dart';
 
 class HouseholdScreen extends ConsumerWidget {
   const HouseholdScreen({super.key});
@@ -32,12 +33,12 @@ class HouseholdScreen extends ConsumerWidget {
     final memberNames = {for (final member in members) member.id: member.name};
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Anggaran Bersama')),
+      appBar: AppBar(title: Text(tr('Anggaran Bersama'))),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'fab-household',
         onPressed: () => _showMemberForm(context),
         icon: const Icon(Icons.person_add_alt),
-        label: const Text('Tambah Anggota'),
+        label: Text(tr('Tambah Anggota')),
       ),
       body: summaryAsync.when(
         loading: () => const AppLoading(),
@@ -60,7 +61,7 @@ class HouseholdScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Pengeluaran Rumah Tangga', style: text.bodySmall),
+                  Text(tr('Pengeluaran Rumah Tangga'), style: text.bodySmall),
                   const SizedBox(height: AppSpacing.xs),
                   FittedBox(
                     fit: BoxFit.scaleDown,
@@ -82,8 +83,8 @@ class HouseholdScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.lg),
             SectionHeader(
-              title: 'Pengeluaran per Anggota',
-              actionLabel: 'Kelola',
+              title: tr('Pengeluaran per Anggota'),
+              actionLabel: tr('Kelola'),
               onAction: () => _showMemberForm(context),
             ),
             if (summary.perMember.isEmpty)
@@ -91,11 +92,11 @@ class HouseholdScreen extends ConsumerWidget {
                 border: true,
                 child: AppEmptyState(
                   icon: Icons.family_restroom_outlined,
-                  title: 'Belum ada anggota',
+                  title: tr('Belum ada anggota'),
                   message:
                       'Tambahkan anggota keluarga, lalu tandai transaksi '
                       'miliknya agar pengeluaran tiap orang terlihat.',
-                  actionLabel: 'Tambah anggota',
+                  actionLabel: tr('Tambah anggota'),
                   onAction: () => _showMemberForm(context),
                   compact: true,
                 ),
@@ -138,7 +139,7 @@ class HouseholdScreen extends ConsumerWidget {
                       title: Text(member.name),
                       subtitle: Text(member.archived ? 'Diarsipkan' : 'Aktif'),
                       trailing: PopupMenuButton<String>(
-                        tooltip: 'Opsi anggota',
+                        tooltip: tr('Opsi anggota'),
                         onSelected: (value) {
                           if (value == 'edit') {
                             _showMemberForm(context, member: member);
@@ -149,9 +150,9 @@ class HouseholdScreen extends ConsumerWidget {
                           }
                         },
                         itemBuilder: (context) => [
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'edit',
-                            child: Text('Edit'),
+                            child: Text(tr('Edit')),
                           ),
                           PopupMenuItem(
                             value: 'archive',
@@ -159,9 +160,9 @@ class HouseholdScreen extends ConsumerWidget {
                               member.archived ? 'Pulihkan' : 'Arsipkan',
                             ),
                           ),
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'delete',
-                            child: Text('Hapus'),
+                            child: Text(tr('Hapus')),
                           ),
                         ],
                       ),
@@ -189,11 +190,11 @@ class HouseholdScreen extends ConsumerWidget {
                 border: true,
                 child: AppEmptyState(
                   icon: Icons.receipt_long_outlined,
-                  title: 'Belum ada patungan',
+                  title: tr('Belum ada patungan'),
                   message:
                       'Catat tagihan bersama, pilih siapa yang membayar dan '
                       'siapa saja yang ikut menanggung.',
-                  actionLabel: 'Tambah patungan',
+                  actionLabel: tr('Tambah patungan'),
                   onAction: () => _showSplitForm(context),
                   compact: true,
                 ),
@@ -205,7 +206,7 @@ class HouseholdScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Posisi per anggota', style: text.labelLarge),
+                      Text(tr('Posisi per anggota'), style: text.labelLarge),
                       const SizedBox(height: AppSpacing.sm),
                       for (final balance in balances)
                         Padding(
@@ -301,7 +302,7 @@ class HouseholdScreen extends ConsumerWidget {
   ) async {
     final ok = await showConfirmDialog(
       context,
-      title: 'Hapus patungan?',
+      title: tr('Hapus patungan?'),
       message: 'Patungan "${bill.title}" beserta pembagiannya akan dihapus.',
     );
     if (!ok) return;
@@ -345,7 +346,7 @@ class HouseholdScreen extends ConsumerWidget {
   ) async {
     final ok = await showConfirmDialog(
       context,
-      title: 'Hapus anggota?',
+      title: tr('Hapus anggota?'),
       message:
           'Anggota "${member.name}" akan dihapus. Transaksi lama tetap ada '
           'dan menjadi tanpa anggota.',
@@ -503,20 +504,20 @@ class _MemberFormSheetState extends ConsumerState<_MemberFormSheet> {
                 style: text.titleLarge,
               ),
               const SizedBox(height: AppSpacing.xl),
-              Text('Nama anggota', style: text.labelLarge),
+              Text(tr('Nama anggota'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _nameController,
                 textCapitalization: TextCapitalization.words,
                 maxLength: 60,
                 decoration: InputDecoration(
-                  hintText: 'Contoh: Ani',
+                  hintText: tr('Contoh: Ani'),
                   errorText: _nameError,
                   counterText: '',
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Warna identitas', style: text.labelLarge),
+              Text(tr('Warna identitas'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               Wrap(
                 spacing: AppSpacing.md,
@@ -613,7 +614,7 @@ class _SplitBillCard extends StatelessWidget {
                     style: text.titleMedium?.copyWith(color: palette.primary),
                   ),
                   IconButton(
-                    tooltip: 'Hapus patungan',
+                    tooltip: tr('Hapus patungan'),
                     visualDensity: VisualDensity.compact,
                     onPressed: onDelete,
                     icon: const Icon(Icons.delete_outline, size: 18),
@@ -782,21 +783,21 @@ class _SplitFormSheetState extends ConsumerState<_SplitFormSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Patungan Baru', style: text.titleLarge),
+              Text(tr('Patungan Baru'), style: text.titleLarge),
               const SizedBox(height: AppSpacing.xl),
-              Text('Nama patungan', style: text.labelLarge),
+              Text(tr('Nama patungan'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _titleController,
                 maxLength: 80,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  hintText: 'Contoh: Makan malam',
+                decoration: InputDecoration(
+                  hintText: tr('Contoh: Makan malam'),
                   counterText: '',
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Total tagihan', style: text.labelLarge),
+              Text(tr('Total tagihan'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _amountController,
@@ -804,12 +805,12 @@ class _SplitFormSheetState extends ConsumerState<_SplitFormSheet> {
                 inputFormatters: const [RupiahInputFormatter()],
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
-                  hintText: '0',
+                  hintText: tr('0'),
                   prefixText: activeCurrencySymbol,
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Yang membayar', style: text.labelLarge),
+              Text(tr('Yang membayar'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               DropdownButtonFormField<int>(
                 key: ValueKey(_payerId),
@@ -828,7 +829,7 @@ class _SplitFormSheetState extends ConsumerState<_SplitFormSheet> {
                 onChanged: (value) => setState(() => _payerId = value),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Ikut menanggung', style: text.labelLarge),
+              Text(tr('Ikut menanggung'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.xs),
               Wrap(
                 spacing: AppSpacing.sm,

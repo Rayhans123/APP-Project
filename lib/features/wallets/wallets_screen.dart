@@ -6,6 +6,7 @@ import '../../app/responsive.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/app_icons.dart';
+import '../../core/balance.dart';
 import '../../core/currencies.dart';
 import '../../core/db/database.dart';
 import '../../core/format.dart';
@@ -13,6 +14,7 @@ import '../../core/providers.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/motion_widgets.dart';
 import 'wallet_form_sheet.dart';
+import '../../core/localization.dart';
 
 class WalletsScreen extends ConsumerStatefulWidget {
   const WalletsScreen({super.key});
@@ -28,10 +30,10 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
   Future<void> _archive(Wallet wallet) async {
     final confirmed = await showConfirmDialog(
       context,
-      title: 'Arsipkan dompet?',
+      title: tr('Arsipkan dompet?'),
       message:
           'Dompet "${wallet.name}" tidak akan muncul saat mencatat transaksi baru. Transaksi lama tetap tersimpan.',
-      confirmLabel: 'Arsipkan',
+      confirmLabel: tr('Arsipkan'),
       destructive: false,
     );
     if (!confirmed) return;
@@ -46,6 +48,26 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
     showAppSnackBar(context, 'Dompet dipulihkan.');
   }
 
+  Future<void> _delete(Wallet wallet) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: tr('Hapus dompet?'),
+      message:
+          'Dompet "${wallet.name}" beserta semua transaksi, transaksi berulang, dan aturan yang terkait akan dihapus permanen.',
+      confirmLabel: tr('Hapus'),
+      destructive: true,
+    );
+    if (!confirmed) return;
+    try {
+      await ref.read(databaseProvider).deleteWallet(wallet.id);
+      if (!mounted) return;
+      showAppSnackBar(context, 'Dompet dihapus.');
+    } catch (_) {
+      if (!mounted) return;
+      showAppSnackBar(context, 'Gagal menghapus dompet.', error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
@@ -57,7 +79,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Dompet'),
+        title: Text(tr('Dompet')),
         actions: [
           IconButton(
             tooltip: walletHidden
@@ -72,7 +94,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
             ),
           ),
           IconButton(
-            tooltip: 'Transfer antar-dompet',
+            tooltip: tr('Transfer antar-dompet'),
             onPressed: () => context.push('/transfer'),
             icon: const Icon(Icons.swap_horiz),
           ),
@@ -82,7 +104,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
         heroTag: 'fab-wallets',
         onPressed: () => showWalletFormSheet(context),
         icon: const Icon(Icons.add),
-        label: const Text('Tambah Dompet'),
+        label: Text(tr('Tambah Dompet')),
       ),
       body: balancesAsync.when(
         loading: () => const AppLoading(),
@@ -91,11 +113,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
           final active = balances.where((b) => !b.wallet.archived).toList();
           final archived = balances.where((b) => b.wallet.archived).toList();
           final convert = ref.watch(amountConverterProvider);
-          final total = active.fold<int>(
-            0,
-            (sum, item) =>
-                sum + convert(item.balance, item.wallet.currencyCode),
-          );
+          final total = computeTotalBalance(active, convert);
           final types = <WalletType>[
             for (final type in WalletType.values)
               if (active.any((item) => item.wallet.type == type)) type,
@@ -114,8 +132,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
               96,
             ),
             children: [
-              Text(
-                'RINGKASAN PORTFOLIO',
+              Text(tr('RINGKASAN PORTFOLIO'),
                 style: text.labelSmall?.copyWith(
                   letterSpacing: 0.8,
                   fontWeight: FontWeight.w600,
@@ -125,8 +142,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      'Dompet & Rekening',
+                    child: Text(tr('Dompet & Rekening'),
                       style: text.headlineMedium,
                     ),
                   ),
@@ -175,9 +191,9 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                   border: true,
                   child: AppEmptyState(
                     icon: Icons.account_balance_wallet_outlined,
-                    title: 'Belum ada dompet',
-                    message: 'Tambahkan dompet tunai, rekening bank, atau e-wallet untuk mulai mencatat.',
-                    actionLabel: 'Tambah dompet',
+                    title: tr('Belum ada dompet'),
+                    message: tr('Tambahkan dompet tunai, rekening bank, atau e-wallet untuk mulai mencatat.'),
+                    actionLabel: tr('Tambah dompet'),
                     onAction: () => showWalletFormSheet(context),
                     compact: true,
                   ),
@@ -194,6 +210,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                         onEdit: () =>
                             showWalletFormSheet(context, wallet: item.wallet),
                         onArchive: () => _archive(item.wallet),
+                        onDelete: () => _delete(item.wallet),
                       ),
                   ],
                 ),
@@ -227,6 +244,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                           onEdit: () =>
                               showWalletFormSheet(context, wallet: item.wallet),
                           onRestore: () => _restore(item.wallet),
+                          onDelete: () => _delete(item.wallet),
                         ),
                     ],
                   ),
@@ -244,8 +262,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
-                      child: Text(
-                        'Saldo dompet dihitung otomatis dari saldo awal ditambah pemasukan dan dikurangi pengeluaran serta transfer keluar.',
+                      child: Text(tr('Saldo dompet dihitung otomatis dari saldo awal ditambah pemasukan dan dikurangi pengeluaran serta transfer keluar.'),
                         style: text.bodySmall,
                       ),
                     ),
@@ -296,8 +313,7 @@ class _PortfolioCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  'Total Saldo',
+                child: Text(tr('Total Saldo'),
                   style: text.bodySmall?.copyWith(
                     color: palette.textSecondary,
                     letterSpacing: 0.6,
@@ -373,7 +389,7 @@ class _PortfolioCard extends StatelessWidget {
                     ),
                   ),
                   icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Tambah Dompet'),
+                  label: Text(tr('Tambah Dompet')),
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -387,7 +403,7 @@ class _PortfolioCard extends StatelessWidget {
                     ),
                   ),
                   icon: const Icon(Icons.swap_horiz, size: 18),
-                  label: const Text('Transfer Internal'),
+                  label: Text(tr('Transfer Internal')),
                 ),
               ),
             ],
@@ -436,6 +452,7 @@ class _WalletCard extends StatelessWidget {
     required this.onEdit,
     this.onArchive,
     this.onRestore,
+    this.onDelete,
     this.dimmed = false,
   });
 
@@ -444,6 +461,7 @@ class _WalletCard extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback? onArchive;
   final VoidCallback? onRestore;
+  final VoidCallback? onDelete;
   final bool dimmed;
 
   @override
@@ -498,39 +516,61 @@ class _WalletCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (onArchive != null)
+                if (onArchive != null || onRestore != null || onDelete != null)
                   PopupMenuButton<String>(
-                    tooltip: 'Opsi dompet',
+                    tooltip: tr('Opsi dompet'),
                     icon: Icon(Icons.more_vert, color: palette.textSecondary),
                     onSelected: (value) {
                       if (value == 'edit') onEdit();
                       if (value == 'archive') onArchive?.call();
+                      if (value == 'restore') onRestore?.call();
+                      if (value == 'delete') onDelete?.call();
                     },
-                    itemBuilder: (context) => const [
-                      PopupMenuItem(
-                        value: 'edit',
-                        child: ListTile(
-                          leading: Icon(Icons.edit_outlined, size: 20),
-                          title: Text('Edit'),
-                          contentPadding: EdgeInsets.zero,
+                    itemBuilder: (context) => [
+                      if (onArchive != null)
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: ListTile(
+                            leading: Icon(Icons.edit_outlined, size: 20),
+                            title: Text(tr('Edit')),
+                            contentPadding: EdgeInsets.zero,
+                          ),
                         ),
-                      ),
-                      PopupMenuItem(
-                        value: 'archive',
-                        child: ListTile(
-                          leading: Icon(Icons.archive_outlined, size: 20),
-                          title: Text('Arsipkan'),
-                          contentPadding: EdgeInsets.zero,
+                      if (onArchive != null)
+                        PopupMenuItem(
+                          value: 'archive',
+                          child: ListTile(
+                            leading: Icon(Icons.archive_outlined, size: 20),
+                            title: Text(tr('Arsipkan')),
+                            contentPadding: EdgeInsets.zero,
+                          ),
                         ),
-                      ),
+                      if (onRestore != null)
+                        PopupMenuItem(
+                          value: 'restore',
+                          child: ListTile(
+                            leading: Icon(Icons.unarchive_outlined, size: 20),
+                            title: Text(tr('Pulihkan')),
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                      if (onDelete != null)
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: ListTile(
+                            leading: Icon(
+                              Icons.delete_outline,
+                              size: 20,
+                              color: palette.error,
+                            ),
+                            title: Text(tr('Hapus'),
+                              style: TextStyle(color: palette.error),
+                            ),
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
                     ],
                   )
-                else if (onRestore != null)
-                  IconButton(
-                    tooltip: 'Pulihkan dompet',
-                    onPressed: onRestore,
-                    icon: const Icon(Icons.unarchive_outlined),
-                  ),
               ],
             ),
             const Padding(
@@ -544,7 +584,7 @@ class _WalletCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Saldo', style: text.bodySmall),
+                      Text(tr('Saldo'), style: text.bodySmall),
                       const SizedBox(height: 2),
                       FittedBox(
                         fit: BoxFit.scaleDown,

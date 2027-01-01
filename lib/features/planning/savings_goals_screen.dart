@@ -11,6 +11,7 @@ import '../../core/planning.dart';
 import '../../core/providers.dart';
 import '../../widgets/app_widgets.dart';
 import 'savings_goal_form_sheet.dart';
+import '../../core/localization.dart';
 
 class SavingsGoalsScreen extends ConsumerStatefulWidget {
   const SavingsGoalsScreen({super.key});
@@ -34,7 +35,7 @@ class _SavingsGoalsScreenState extends ConsumerState<SavingsGoalsScreen> {
   Future<void> _delete(SavingsGoal goal) async {
     final confirmed = await showConfirmDialog(
       context,
-      title: 'Hapus target tabungan?',
+      title: tr('Hapus target tabungan?'),
       message:
           'Target "${goal.name}" beserta catatan kontribusinya akan dihapus. Transaksi dan saldo dompet tidak berubah.',
     );
@@ -51,12 +52,12 @@ class _SavingsGoalsScreenState extends ConsumerState<SavingsGoalsScreen> {
     final progressAsync = ref.watch(savingsProgressProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Target Tabungan')),
+      appBar: AppBar(title: Text(tr('Target Tabungan'))),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'fab-savings',
         onPressed: () => showSavingsGoalFormSheet(context),
         icon: const Icon(Icons.add),
-        label: const Text('Target'),
+        label: Text(tr('Target')),
       ),
       body: progressAsync.when(
         loading: () => const AppLoading(),
@@ -86,7 +87,7 @@ class _SavingsGoalsScreenState extends ConsumerState<SavingsGoalsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Total dana terkumpul', style: text.bodyMedium),
+                    Text(tr('Total dana terkumpul'), style: text.bodyMedium),
                     const SizedBox(height: AppSpacing.xs),
                     FittedBox(
                       fit: BoxFit.scaleDown,
@@ -266,7 +267,7 @@ class _SavingsGoalCard extends StatelessWidget {
                 ),
               ),
               PopupMenuButton<String>(
-                tooltip: 'Opsi target',
+                tooltip: tr('Opsi target'),
                 icon: Icon(Icons.more_vert, color: palette.textSecondary),
                 onSelected: (value) {
                   if (value == 'edit') onEdit();
@@ -274,11 +275,11 @@ class _SavingsGoalCard extends StatelessWidget {
                   if (value == 'delete') onDelete();
                 },
                 itemBuilder: (context) => [
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'edit',
                     child: ListTile(
                       leading: Icon(Icons.edit_outlined, size: 20),
-                      title: Text('Edit'),
+                      title: Text(tr('Edit')),
                       contentPadding: EdgeInsets.zero,
                     ),
                   ),
@@ -295,11 +296,11 @@ class _SavingsGoalCard extends StatelessWidget {
                       contentPadding: EdgeInsets.zero,
                     ),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'delete',
                     child: ListTile(
                       leading: Icon(Icons.delete_outline, size: 20),
-                      title: Text('Hapus'),
+                      title: Text(tr('Hapus')),
                       contentPadding: EdgeInsets.zero,
                     ),
                   ),
@@ -371,7 +372,7 @@ class _SavingsGoalCard extends StatelessWidget {
             child: FilledButton.tonalIcon(
               onPressed: onAddFunds,
               icon: const Icon(Icons.add, size: 18),
-              label: const Text('Tambah Dana'),
+              label: Text(tr('Tambah Dana')),
             ),
           ),
         ],

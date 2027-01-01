@@ -11,6 +11,7 @@ import '../../core/format.dart';
 import '../../core/providers.dart';
 import '../../core/recurring.dart';
 import '../../widgets/app_widgets.dart';
+import '../../core/localization.dart';
 
 Future<void> showRecurringFormSheet(
   BuildContext context, {
@@ -178,7 +179,7 @@ class _RecurringFormSheetState extends ConsumerState<_RecurringFormSheet> {
                 style: text.titleLarge,
               ),
               const SizedBox(height: AppSpacing.xl),
-              Text('Jenis transaksi', style: text.labelLarge),
+              Text(tr('Jenis transaksi'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               Wrap(
                 spacing: AppSpacing.sm,
@@ -203,20 +204,20 @@ class _RecurringFormSheetState extends ConsumerState<_RecurringFormSheet> {
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Nominal', style: text.labelLarge),
+              Text(tr('Nominal'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _amountController,
                 keyboardType: TextInputType.number,
                 inputFormatters: const [RupiahInputFormatter()],
                 decoration: InputDecoration(
-                  hintText: '0',
+                  hintText: tr('0'),
                   prefixText: 'Rp ',
                   errorText: _amountError,
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Kategori', style: text.labelLarge),
+              Text(tr('Kategori'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               DropdownButtonFormField<int>(
                 isExpanded: true,
@@ -225,7 +226,7 @@ class _RecurringFormSheetState extends ConsumerState<_RecurringFormSheet> {
                     : null,
                 dropdownColor: palette.surfaceElevated,
                 decoration: InputDecoration(
-                  hintText: 'Pilih kategori',
+                  hintText: tr('Pilih kategori'),
                   errorText: _categoryError,
                   prefixIcon: Icon(
                     resolveCategoryIcon(
@@ -247,7 +248,7 @@ class _RecurringFormSheetState extends ConsumerState<_RecurringFormSheet> {
                 onChanged: (value) => setState(() => _categoryId = value),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Dompet', style: text.labelLarge),
+              Text(tr('Dompet'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               DropdownButtonFormField<int>(
                 isExpanded: true,
@@ -256,7 +257,7 @@ class _RecurringFormSheetState extends ConsumerState<_RecurringFormSheet> {
                     : null,
                 dropdownColor: palette.surfaceElevated,
                 decoration: InputDecoration(
-                  hintText: 'Pilih dompet',
+                  hintText: tr('Pilih dompet'),
                   errorText: _walletError,
                   prefixIcon: Icon(
                     wallets
@@ -278,7 +279,7 @@ class _RecurringFormSheetState extends ConsumerState<_RecurringFormSheet> {
                 onChanged: (value) => setState(() => _walletId = value),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Frekuensi', style: text.labelLarge),
+              Text(tr('Frekuensi'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               Wrap(
                 spacing: AppSpacing.sm,
@@ -298,7 +299,7 @@ class _RecurringFormSheetState extends ConsumerState<_RecurringFormSheet> {
                 }).toList(),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Tanggal mulai', style: text.labelLarge),
+              Text(tr('Tanggal mulai'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               OutlinedButton.icon(
                 onPressed: () => _pickDate(end: false),
@@ -306,7 +307,7 @@ class _RecurringFormSheetState extends ConsumerState<_RecurringFormSheet> {
                 label: Text(formatDate(_startDate)),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Tanggal akhir (opsional)', style: text.labelLarge),
+              Text(tr('Tanggal akhir (opsional)'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               Row(
                 children: [
@@ -324,7 +325,7 @@ class _RecurringFormSheetState extends ConsumerState<_RecurringFormSheet> {
                   if (_endDate != null) ...[
                     const SizedBox(width: AppSpacing.sm),
                     IconButton(
-                      tooltip: 'Hapus tanggal akhir',
+                      tooltip: tr('Hapus tanggal akhir'),
                       onPressed: () => setState(() => _endDate = null),
                       icon: const Icon(Icons.close),
                     ),
@@ -339,14 +340,14 @@ class _RecurringFormSheetState extends ConsumerState<_RecurringFormSheet> {
                 ),
               ],
               const SizedBox(height: AppSpacing.lg),
-              Text('Catatan (opsional)', style: text.labelLarge),
+              Text(tr('Catatan (opsional)'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _noteController,
                 maxLength: 120,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  hintText: 'Contoh: langganan bulanan',
+                decoration: InputDecoration(
+                  hintText: tr('Contoh: langganan bulanan'),
                   counterText: '',
                 ),
               ),

@@ -9,6 +9,7 @@ import '../../core/providers.dart';
 import '../../core/recurring.dart';
 import '../../widgets/app_widgets.dart';
 import 'recurring_form_sheet.dart';
+import '../../core/localization.dart';
 
 class RecurringScreen extends ConsumerWidget {
   const RecurringScreen({super.key});
@@ -21,11 +22,11 @@ class RecurringScreen extends ConsumerWidget {
     final total = due.fold<int>(0, (sum, item) => sum + item.count);
     final confirmed = await showConfirmDialog(
       context,
-      title: 'Buat transaksi berulang?',
+      title: tr('Buat transaksi berulang?'),
       message:
           '$total transaksi akan dibuat dari ${due.length} jadwal yang jatuh tempo. '
           'Saldo dompet ikut berubah sesuai jenis transaksi.',
-      confirmLabel: 'Buat transaksi',
+      confirmLabel: tr('Buat transaksi'),
       destructive: false,
     );
     if (!confirmed) return;
@@ -62,11 +63,11 @@ class RecurringScreen extends ConsumerWidget {
     }
     final confirmed = await showConfirmDialog(
       context,
-      title: 'Catat transaksi ini sekarang?',
+      title: tr('Catat transaksi ini sekarang?'),
       message:
           'Satu transaksi bertanggal ${formatDate(rule.nextDueDate)} akan '
           'dibuat, lalu jadwal maju ke periode berikutnya.',
-      confirmLabel: 'Catat',
+      confirmLabel: tr('Catat'),
       destructive: false,
     );
     if (!confirmed) return;
@@ -105,8 +106,8 @@ class RecurringScreen extends ConsumerWidget {
   ) async {
     final confirmed = await showConfirmDialog(
       context,
-      title: 'Hapus jadwal?',
-      message: 'Jadwal dihapus. Transaksi yang sudah pernah dibuat tidak ikut terhapus.',
+      title: tr('Hapus jadwal?'),
+      message: tr('Jadwal dihapus. Transaksi yang sudah pernah dibuat tidak ikut terhapus.'),
     );
     if (!confirmed) return;
     await ref.read(databaseProvider).deleteRecurring(rule.id);
@@ -123,12 +124,12 @@ class RecurringScreen extends ConsumerWidget {
     final autoPost = ref.watch(autoPostRecurringProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Transaksi Berulang')),
+      appBar: AppBar(title: Text(tr('Transaksi Berulang'))),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'fab-recurring',
         onPressed: () => showRecurringFormSheet(context),
         icon: const Icon(Icons.add),
-        label: const Text('Jadwal'),
+        label: Text(tr('Jadwal')),
       ),
       body: rulesAsync.when(
         loading: () => const AppLoading(),
@@ -140,11 +141,11 @@ class RecurringScreen extends ConsumerWidget {
               children: [
                 AppEmptyState(
                   icon: Icons.repeat,
-                  title: 'Belum ada jadwal berulang',
+                  title: tr('Belum ada jadwal berulang'),
                   message:
                       'Catat transaksi rutin seperti gaji atau langganan sekali, '
                       'lalu jadwalkan agar mudah dibuat ulang.',
-                  actionLabel: 'Buat jadwal',
+                  actionLabel: tr('Buat jadwal'),
                   onAction: () => showRecurringFormSheet(context),
                 ),
               ],
@@ -192,7 +193,7 @@ class RecurringScreen extends ConsumerWidget {
                       const SizedBox(height: AppSpacing.md),
                       FilledButton(
                         onPressed: () => _postDue(context, ref, due),
-                        child: const Text('Buat Transaksi Sekarang'),
+                        child: Text(tr('Buat Transaksi Sekarang')),
                       ),
                     ],
                   ),
@@ -304,19 +305,19 @@ class _RecurringCard extends StatelessWidget {
               ),
               Switch(value: rule.active, onChanged: onToggle),
               PopupMenuButton<String>(
-                tooltip: 'Opsi jadwal',
+                tooltip: tr('Opsi jadwal'),
                 icon: Icon(Icons.more_vert, color: palette.textSecondary),
                 onSelected: (value) {
                   if (value == 'post') onPostNow();
                   if (value == 'edit') onEdit();
                   if (value == 'delete') onDelete();
                 },
-                itemBuilder: (context) => const [
+                itemBuilder: (context) => [
                   PopupMenuItem(
                     value: 'post',
                     child: ListTile(
                       leading: Icon(Icons.playlist_add_check, size: 20),
-                      title: Text('Catat sekarang'),
+                      title: Text(tr('Catat sekarang')),
                       contentPadding: EdgeInsets.zero,
                     ),
                   ),
@@ -324,7 +325,7 @@ class _RecurringCard extends StatelessWidget {
                     value: 'edit',
                     child: ListTile(
                       leading: Icon(Icons.edit_outlined, size: 20),
-                      title: Text('Edit'),
+                      title: Text(tr('Edit')),
                       contentPadding: EdgeInsets.zero,
                     ),
                   ),
@@ -332,7 +333,7 @@ class _RecurringCard extends StatelessWidget {
                     value: 'delete',
                     child: ListTile(
                       leading: Icon(Icons.delete_outline, size: 20),
-                      title: Text('Hapus'),
+                      title: Text(tr('Hapus')),
                       contentPadding: EdgeInsets.zero,
                     ),
                   ),

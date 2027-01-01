@@ -138,9 +138,12 @@ class _StartupTasksState extends ConsumerState<_StartupTasks>
   Future<void> _autoSync() async {
     if (!ref.read(autoCloudSyncProvider)) return;
     try {
+      final auth = ref.read(authServiceProvider);
       final service = CloudSyncService(
         db: ref.read(databaseProvider),
         prefs: ref.read(sharedPreferencesProvider),
+        tokenOverride: auth.accessToken,
+        userIdOverride: auth.userId,
       );
       await service.autoSyncIfNeeded();
     } catch (error) {
@@ -205,13 +208,18 @@ class _WidgetSummarySyncState extends ConsumerState<_WidgetSummarySync> {
         balances?.where((item) => !item.wallet.archived).length ?? 0;
     final transactions =
         ref.read(transactionsProvider).value ?? const <TransactionDetails>[];
+    final convert = ref.read(amountConverterProvider);
     unawaited(
       syncHomeWidget(
         transactions: transactions,
-        convert: ref.read(amountConverterProvider),
+        convert: convert,
         balance: ref.read(totalBalanceProvider),
         walletCount: count,
         hidden: ref.read(hideBalanceProvider),
+        wallets: buildWidgetWallets(
+          balances: balances ?? const [],
+          convert: convert,
+        ),
       ),
     );
   }
@@ -221,6 +229,8 @@ class _WidgetSummarySyncState extends ConsumerState<_WidgetSummarySync> {
     ref.listen<int>(totalBalanceProvider, (_, _) => _sync());
     ref.listen<bool>(hideBalanceProvider, (_, _) => _sync());
     ref.listen<PeriodSummary>(currentMonthSummaryProvider, (_, _) => _sync());
+    // Refresh widget totals when the latest exchange rates arrive.
+    ref.listen<Map<String, double>>(exchangeRatesProvider, (_, _) => _sync());
     ref.listen<bool>(loggedInProvider, (_, next) {
       final action = _pendingAction;
       if (next && action != null) {
@@ -276,9 +286,12 @@ class _CloudChangeTrackerState extends ConsumerState<_CloudChangeTracker> {
     _syncTimer?.cancel();
     _syncTimer = Timer(const Duration(seconds: 10), () {
       if (!mounted) return;
+      final auth = ref.read(authServiceProvider);
       final service = CloudSyncService(
         db: ref.read(databaseProvider),
         prefs: ref.read(sharedPreferencesProvider),
+        tokenOverride: auth.accessToken,
+        userIdOverride: auth.userId,
       );
       unawaited(
         service.autoSyncIfNeeded().catchError((Object error) {

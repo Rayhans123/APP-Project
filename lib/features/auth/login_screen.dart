@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/auth.dart';
+import '../../core/localization.dart';
 
 /// Full-screen login page shown when login is active and the user is not
 /// signed in yet.
@@ -121,7 +122,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       await Future<void>.delayed(const Duration(milliseconds: 420));
     }
     if (!mounted) return;
-    ref.read(loggedInProvider.notifier).login();
+    await ref.read(loggedInProvider.notifier).login();
   }
 
   Future<void> _showForgotPassword(bool usesSupabase) async {
@@ -129,7 +130,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         icon: const Icon(Icons.help_outline),
-        title: const Text('Lupa kata sandi?'),
+        title: Text(tr('Lupa kata sandi?')),
         content: Text(
           usesSupabase
               ? 'Akun ini memakai login Supabase. Minta pengelola akun '
@@ -143,7 +144,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         actions: [
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Mengerti'),
+            child: Text(tr('Mengerti')),
           ),
         ],
       ),
@@ -349,8 +350,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             textInputAction: TextInputAction.next,
             autofillHints: const [AutofillHints.email],
             decoration: InputDecoration(
-              labelText: 'Email',
-              hintText: 'nama@email.com',
+              labelText: tr('Email'),
+              hintText: tr('nama@email.com'),
               prefixIcon: const Icon(Icons.mail_outline),
               errorText: _emailError,
             ),
@@ -366,7 +367,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             textInputAction: TextInputAction.done,
             autofillHints: const [AutofillHints.password],
             decoration: InputDecoration(
-              labelText: 'Kata sandi',
+              labelText: tr('Kata sandi'),
               prefixIcon: const Icon(Icons.key_outlined),
               errorText: _passwordError,
               helperText: _register
@@ -394,7 +395,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 onPressed: _busy
                     ? null
                     : () => _showForgotPassword(usesSupabase),
-                child: const Text('Lupa kata sandi?'),
+                child: Text(tr('Lupa kata sandi?')),
               ),
             )
           else
@@ -565,7 +566,7 @@ class _CompactBrand extends StatelessWidget {
       children: [
         _BrandMark(palette: palette, size: 56),
         const SizedBox(height: AppSpacing.md),
-        Text('Finora', style: text.headlineLarge),
+        Text(tr('Finora'), style: text.headlineLarge),
         const SizedBox(height: 2),
         Text(
           'Catat keuangan pribadi dengan rapi.',
@@ -605,7 +606,7 @@ class _BrandPanel extends StatelessWidget {
             children: [
               _BrandMark(palette: palette, size: 56),
               const SizedBox(width: AppSpacing.md),
-              Text('Finora', style: text.displaySmall),
+              Text(tr('Finora'), style: text.displaySmall),
             ],
           ),
           const SizedBox(height: AppSpacing.xl),

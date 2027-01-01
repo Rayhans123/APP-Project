@@ -4,6 +4,8 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/app.dart';
+import 'core/app_lock.dart';
+import 'core/auth.dart';
 import 'core/db/database.dart';
 import 'core/notification_checks.dart';
 import 'core/notifications.dart';
@@ -22,6 +24,10 @@ Future<void> main() async {
 
   final prefs = await SharedPreferences.getInstance();
   final database = AppDatabase();
+  final auth = AuthService(prefs);
+  await auth.init();
+  final appLock = AppLock(prefs);
+  await appLock.init();
 
   try {
     await database.seedDefaultCategories();
@@ -65,6 +71,8 @@ Future<void> main() async {
       overrides: [
         databaseProvider.overrideWithValue(database),
         sharedPreferencesProvider.overrideWithValue(prefs),
+        authServiceProvider.overrideWithValue(auth),
+        appLockProvider.overrideWithValue(appLock),
       ],
       child: const KeuanganApp(),
     ),

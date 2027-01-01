@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/responsive.dart';
+import '../../core/localization.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.navigationShell});
@@ -14,27 +15,27 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell>
     with SingleTickerProviderStateMixin {
-  static const _tabs = [
-    (icon: Icons.home_outlined, selectedIcon: Icons.home, label: 'Home'),
+  static List<({IconData icon, IconData selectedIcon, String label})> get _tabs => [
+    (icon: Icons.home_outlined, selectedIcon: Icons.home, label: tr('Home')),
     (
       icon: Icons.swap_horiz_outlined,
       selectedIcon: Icons.swap_horiz,
-      label: 'Transaksi',
+      label: tr('Transaksi'),
     ),
     (
       icon: Icons.account_balance_wallet_outlined,
       selectedIcon: Icons.account_balance_wallet,
-      label: 'Dompet',
+      label: tr('Dompet'),
     ),
     (
       icon: Icons.pie_chart_outline,
       selectedIcon: Icons.pie_chart,
-      label: 'Laporan',
+      label: tr('Laporan'),
     ),
     (
       icon: Icons.calculate_outlined,
       selectedIcon: Icons.calculate,
-      label: 'Kalkulator',
+      label: tr('Kalkulator'),
     ),
   ];
 
@@ -48,6 +49,8 @@ class _AppShellState extends State<AppShell>
   late Animation<double> _fade = AlwaysStoppedAnimation(1);
 
   int? _previousIndex;
+  final List<int> _branchHistory = [];
+  bool _navigatingBack = false;
 
   @override
   void initState() {
@@ -60,6 +63,11 @@ class _AppShellState extends State<AppShell>
     super.didUpdateWidget(oldWidget);
     final index = widget.navigationShell.currentIndex;
     if (_previousIndex != null && _previousIndex != index) {
+      if (_navigatingBack) {
+        _navigatingBack = false;
+      } else {
+        _branchHistory.add(_previousIndex!);
+      }
       if (MediaQuery.maybeOf(context)?.disableAnimations ?? false) {
         _transitionController.value = 1;
         _previousIndex = index;
@@ -93,14 +101,30 @@ class _AppShellState extends State<AppShell>
     );
   }
 
-  /// Back on a secondary tab returns to Home first; back on Home leaves the
-  /// app as usual.
-  Widget _withBackToHome(int index, Widget child) {
+  /// Back returns to the previously visited tab or page. Only when there is
+  /// no history left on Home does the system back leave the app.
+  void _handleBack() {
+    final shell = widget.navigationShell;
+    while (_branchHistory.isNotEmpty) {
+      final target = _branchHistory.removeLast();
+      if (target != shell.currentIndex) {
+        _navigatingBack = true;
+        shell.goBranch(target);
+        return;
+      }
+    }
+    if (shell.currentIndex != 0) {
+      _navigatingBack = true;
+      shell.goBranch(0);
+    }
+  }
+
+  Widget _withPreviousPageBack(int index, Widget child) {
     return PopScope(
-      canPop: index == 0,
+      canPop: index == 0 && _branchHistory.isEmpty,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (index != 0) widget.navigationShell.goBranch(0);
+        _handleBack();
       },
       child: child,
     );
@@ -125,7 +149,7 @@ class _AppShellState extends State<AppShell>
 
     // Phones and small tablets: bottom navigation bar.
     if (!context.useRail) {
-      return _withBackToHome(
+      return _withPreviousPageBack(
         index,
         Scaffold(
           body: content,
@@ -146,7 +170,7 @@ class _AppShellState extends State<AppShell>
     }
 
     // Tablets in landscape, laptops, PCs, and web: side navigation rail.
-    return _withBackToHome(
+    return _withPreviousPageBack(
       index,
       Scaffold(
         body: SafeArea(

@@ -36,10 +36,10 @@ class MainActivity : FlutterFragmentActivity() {
 
     private fun consumeWidgetAction(intent: Intent?): String? {
         val action = intent
-            ?.getStringExtra(KeuanganWidgetProvider.EXTRA_WIDGET_ACTION)
+            ?.getStringExtra(WidgetRenderer.EXTRA_WIDGET_ACTION)
             ?.takeIf { it.isNotBlank() }
             ?: return null
-        intent.removeExtra(KeuanganWidgetProvider.EXTRA_WIDGET_ACTION)
+        intent.removeExtra(WidgetRenderer.EXTRA_WIDGET_ACTION)
         return action
     }
 
@@ -53,11 +53,14 @@ class MainActivity : FlutterFragmentActivity() {
         widgetChannel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "update" -> {
-                    KeuanganWidgetProvider.updateAll(applicationContext)
+                    WidgetRenderer.updateAll(applicationContext)
                     result.success(null)
                 }
                 "canPin" -> result.success(canPinWidget())
-                "pin" -> requestPinWidget(result)
+                "pin" -> {
+                    val style = call.arguments as? String
+                    requestPinWidget(style, result)
+                }
                 "getLaunchAction" -> {
                     // Hand the action from the launching widget intent to Dart.
                     val action = pendingWidgetAction ?: consumeWidgetAction(intent)
@@ -102,17 +105,18 @@ class MainActivity : FlutterFragmentActivity() {
             .isRequestPinAppWidgetSupported
     }
 
-    private fun requestPinWidget(result: MethodChannel.Result) {
+    private fun requestPinWidget(style: String?, result: MethodChannel.Result) {
         if (!canPinWidget()) {
             result.success(false)
             return
         }
         val manager = AppWidgetManager.getInstance(applicationContext)
-        val component = ComponentName(applicationContext, KeuanganWidgetProvider::class.java)
+        val provider = WidgetRenderer.providerClassFor(style)
+        val component = ComponentName(applicationContext, provider)
         val callback = PendingIntent.getBroadcast(
             applicationContext,
             0,
-            Intent(applicationContext, KeuanganWidgetProvider::class.java).apply {
+            Intent(applicationContext, provider).apply {
                 action = "android.appwidget.action.APPWIDGET_PIN_RESULT"
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -135,6 +139,15 @@ class MainActivity : FlutterFragmentActivity() {
                 return
             }
             val file = File(path)
+            val allowedRoots = listOf(cacheDir, filesDir, externalCacheDir, getExternalFilesDir(null))
+            val canonical = file.canonicalFile
+            val allowed = allowedRoots.filterNotNull().any { root ->
+                canonical.path.startsWith(root.canonicalPath + File.separator)
+            }
+            if (!allowed) {
+                result.success("invalid")
+                return
+            }
             if (!file.exists()) {
                 result.success("missing")
                 return

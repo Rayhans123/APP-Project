@@ -28,7 +28,8 @@ void main() {
       ),
       50000,
     );
-    // A currency without a rate is left unchanged.
+    // A missing rate uses the built-in market table, never 1:1.
+    final eurRate = fallbackUsdRates['IDR']! / fallbackUsdRates['EUR']!;
     expect(
       toPrimaryAmount(
         amount: 10,
@@ -36,8 +37,37 @@ void main() {
         primary: 'IDR',
         rates: rates,
       ),
-      10,
+      (10 * eurRate).round(),
     );
+  });
+
+  test('rupiah amounts are not shown as the same number of dollars', () {
+    final usdRates = fallbackRatesFor('USD');
+    expect(
+      toPrimaryAmount(
+        amount: 18000,
+        code: 'IDR',
+        primary: 'USD',
+        rates: usdRates,
+      ),
+      1,
+    );
+    expect(
+      convertAmount(
+        amount: 18000,
+        from: 'IDR',
+        to: 'USD',
+        primary: 'IDR',
+        rates: fallbackRatesFor('IDR'),
+      ),
+      1,
+    );
+  });
+
+  test('compact money is short enough for narrow widgets', () {
+    expect(formatCompactMoney(1250000, 'IDR'), 'Rp1,3jt');
+    expect(formatCompactMoney(750000, 'IDR'), 'Rp750rb');
+    expect(formatCompactMoney(25000, 'IDR'), 'Rp25rb');
   });
 
   test('unknown currency codes fall back to IDR', () {

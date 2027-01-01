@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/attachments.dart';
 import '../core/auth.dart';
 import '../core/db/database.dart';
 import '../features/auth/login_screen.dart';
@@ -98,10 +99,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/transaction/new',
         builder: (context, state) {
           final kind = state.uri.queryParameters['kind'];
+          final source = state.uri.queryParameters['source'];
           return TransactionFormScreen(
             initialKind: kind == 'income'
                 ? TransactionKind.income
                 : TransactionKind.expense,
+            initialAttachmentSource: source == 'camera'
+                ? AttachmentSource.camera
+                : source == 'gallery'
+                ? AttachmentSource.gallery
+                : null,
           );
         },
       ),
@@ -114,6 +121,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/transfer',
         builder: (context, state) => const TransferScreen(),
+      ),
+      GoRoute(
+        path: '/manage-wallets',
+        builder: (context, state) => const WalletsScreen(),
       ),
       GoRoute(
         path: '/categories',

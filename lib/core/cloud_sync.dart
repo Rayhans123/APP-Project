@@ -48,7 +48,10 @@ class CloudSyncService {
     this.apiKeyOverride,
     this.userIdOverride,
     this.tokenOverride,
-  }) : _client = client ?? http.Client();
+  }) : _client = client ?? http.Client(),
+       _ownsClient = client == null;
+
+  final bool _ownsClient;
 
   static const table = 'keuangan_sync';
   static const localChangeKey = 'sync_local_changed_at';
@@ -148,6 +151,8 @@ class CloudSyncService {
         ok: false,
         message: 'Tidak dapat terhubung ke cloud. Periksa internet.',
       );
+    } finally {
+      if (_ownsClient) _client.close();
     }
   }
 
@@ -189,6 +194,8 @@ class CloudSyncService {
         ok: false,
         message: 'Tidak dapat terhubung ke cloud. Periksa internet.',
       );
+    } finally {
+      if (_ownsClient) _client.close();
     }
   }
 
@@ -216,6 +223,8 @@ class CloudSyncService {
         ok: false,
         message: 'Tidak dapat terhubung ke cloud. Periksa internet.',
       );
+    } finally {
+      if (_ownsClient) _client.close();
     }
   }
 

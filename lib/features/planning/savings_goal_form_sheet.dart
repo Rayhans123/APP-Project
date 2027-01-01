@@ -11,6 +11,7 @@ import '../../core/format.dart';
 import '../../core/planning.dart';
 import '../../core/providers.dart';
 import '../../widgets/app_widgets.dart';
+import '../../core/localization.dart';
 
 Future<void> showSavingsGoalFormSheet(
   BuildContext context, {
@@ -142,7 +143,7 @@ class _NabungSheetState extends ConsumerState<_NabungSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Nabung', style: text.titleLarge),
+              Text(tr('Nabung'), style: text.titleLarge),
               const SizedBox(height: AppSpacing.xs),
               Text(
                 'Pilih target tabungan, lalu masukkan nominalnya.',
@@ -152,10 +153,10 @@ class _NabungSheetState extends ConsumerState<_NabungSheet> {
               if (goals.isEmpty) ...[
                 AppEmptyState(
                   icon: Icons.savings_outlined,
-                  title: 'Belum ada target tabungan',
+                  title: tr('Belum ada target tabungan'),
                   message:
-                      'Buat target dulu, misalnya dana darurat atau liburan.',
-                  actionLabel: 'Buat target',
+                      tr('Buat target dulu, misalnya dana darurat atau liburan.'),
+                  actionLabel: tr('Buat target'),
                   onAction: () {
                     Navigator.of(context).pop(false);
                     showSavingsGoalFormSheet(context);
@@ -163,7 +164,7 @@ class _NabungSheetState extends ConsumerState<_NabungSheet> {
                   compact: true,
                 ),
               ] else ...[
-                Text('Target', style: text.labelLarge),
+                Text(tr('Target'), style: text.labelLarge),
                 const SizedBox(height: AppSpacing.sm),
                 Wrap(
                   spacing: AppSpacing.sm,
@@ -182,7 +183,7 @@ class _NabungSheetState extends ConsumerState<_NabungSheet> {
                   ],
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                Text('Nominal', style: text.labelLarge),
+                Text(tr('Nominal'), style: text.labelLarge),
                 const SizedBox(height: AppSpacing.sm),
                 TextField(
                   controller: _amountController,
@@ -190,7 +191,7 @@ class _NabungSheetState extends ConsumerState<_NabungSheet> {
                   inputFormatters: const [RupiahInputFormatter()],
                   autofocus: true,
                   decoration: InputDecoration(
-                    hintText: '0',
+                    hintText: tr('0'),
                     prefixText: currencyInfo(
                       selected?.goal.currencyCode ?? activeCurrencyCode,
                     ).symbol,
@@ -210,13 +211,13 @@ class _NabungSheetState extends ConsumerState<_NabungSheet> {
                         ? _walletId
                         : null,
                     isExpanded: true,
-                    decoration: const InputDecoration(
-                      hintText: 'Tidak mengurangi dompet',
+                    decoration: InputDecoration(
+                      hintText: tr('Tidak mengurangi dompet'),
                     ),
                     items: [
-                      const DropdownMenuItem<int?>(
+                      DropdownMenuItem<int?>(
                         value: null,
-                        child: Text('Tidak mengurangi dompet'),
+                        child: Text(tr('Tidak mengurangi dompet')),
                       ),
                       for (final wallet in wallets)
                         DropdownMenuItem<int?>(
@@ -228,7 +229,7 @@ class _NabungSheetState extends ConsumerState<_NabungSheet> {
                   ),
                 ],
                 const SizedBox(height: AppSpacing.lg),
-                Text('Tanggal', style: text.labelLarge),
+                Text(tr('Tanggal'), style: text.labelLarge),
                 const SizedBox(height: AppSpacing.sm),
                 OutlinedButton.icon(
                   onPressed: _pickDate,
@@ -249,7 +250,7 @@ class _NabungSheetState extends ConsumerState<_NabungSheet> {
                             color: Colors.white,
                           ),
                         )
-                      : const Text('Simpan'),
+                      : Text(tr('Simpan')),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
@@ -407,43 +408,43 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
                 style: text.titleLarge,
               ),
               const SizedBox(height: AppSpacing.xl),
-              Text('Nama target', style: text.labelLarge),
+              Text(tr('Nama target'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _nameController,
                 textCapitalization: TextCapitalization.sentences,
                 maxLength: 80,
                 decoration: InputDecoration(
-                  hintText: 'Contoh: Dana darurat',
+                  hintText: tr('Contoh: Dana darurat'),
                   errorText: _nameError,
                   counterText: '',
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Nominal target', style: text.labelLarge),
+              Text(tr('Nominal target'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _targetController,
                 keyboardType: TextInputType.number,
                 inputFormatters: const [RupiahInputFormatter()],
                 decoration: InputDecoration(
-                  hintText: '0',
+                  hintText: tr('0'),
                   prefixText: currencyInfo(_currencyCode).symbol,
                   errorText: _targetError,
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Sudah terkumpul (opsional)', style: text.labelLarge),
+              Text(tr('Sudah terkumpul (opsional)'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _initialController,
                 keyboardType: TextInputType.number,
                 inputFormatters: const [RupiahInputFormatter()],
                 decoration: InputDecoration(
-                  hintText: '0',
+                  hintText: tr('0'),
                   prefixText: currencyInfo(_currencyCode).symbol,
                   errorText: _initialError,
-                  helperText: 'Bukan pemasukan; hanya progres awal target.',
+                  helperText: tr('Bukan pemasukan; hanya progres awal target.'),
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
@@ -452,7 +453,7 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
                 onChanged: (code) => setState(() => _currencyCode = code),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Tenggat waktu (opsional)', style: text.labelLarge),
+              Text(tr('Tenggat waktu (opsional)'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               Row(
                 children: [
@@ -470,7 +471,7 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
                   if (_deadline != null) ...[
                     const SizedBox(width: AppSpacing.sm),
                     IconButton(
-                      tooltip: 'Hapus tenggat',
+                      tooltip: tr('Hapus tenggat'),
                       onPressed: () => setState(() => _deadline = null),
                       icon: const Icon(Icons.close),
                     ),
@@ -478,14 +479,14 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Catatan (opsional)', style: text.labelLarge),
+              Text(tr('Catatan (opsional)'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _noteController,
                 maxLength: 120,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  hintText: 'Contoh: 6 bulan pengeluaran',
+                decoration: InputDecoration(
+                  hintText: tr('Contoh: 6 bulan pengeluaran'),
                   counterText: '',
                 ),
               ),
@@ -598,11 +599,11 @@ class _ContributionFormSheetState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Tambah Dana', style: text.titleLarge),
+              Text(tr('Tambah Dana'), style: text.titleLarge),
               const SizedBox(height: AppSpacing.xs),
               Text(widget.goal.name, style: text.bodyMedium),
               const SizedBox(height: AppSpacing.xl),
-              Text('Nominal', style: text.labelLarge),
+              Text(tr('Nominal'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _amountController,
@@ -610,7 +611,7 @@ class _ContributionFormSheetState
                 inputFormatters: const [RupiahInputFormatter()],
                 autofocus: true,
                 decoration: InputDecoration(
-                  hintText: '0',
+                  hintText: tr('0'),
                   prefixText: currencyInfo(widget.goal.currencyCode).symbol,
                   errorText: _amountError,
                 ),
@@ -628,13 +629,13 @@ class _ContributionFormSheetState
                       ? _walletId
                       : null,
                   isExpanded: true,
-                  decoration: const InputDecoration(
-                    hintText: 'Tidak mengurangi dompet',
+                  decoration: InputDecoration(
+                    hintText: tr('Tidak mengurangi dompet'),
                   ),
                   items: [
-                    const DropdownMenuItem<int?>(
+                    DropdownMenuItem<int?>(
                       value: null,
-                      child: Text('Tidak mengurangi dompet'),
+                      child: Text(tr('Tidak mengurangi dompet')),
                     ),
                     for (final wallet in wallets)
                       DropdownMenuItem<int?>(
@@ -646,7 +647,7 @@ class _ContributionFormSheetState
                 ),
               ],
               const SizedBox(height: AppSpacing.lg),
-              Text('Tanggal', style: text.labelLarge),
+              Text(tr('Tanggal'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               OutlinedButton.icon(
                 onPressed: _pickDate,
@@ -665,7 +666,7 @@ class _ContributionFormSheetState
                           color: Colors.white,
                         ),
                       )
-                    : const Text('Simpan Kontribusi'),
+                    : Text(tr('Simpan Kontribusi')),
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(

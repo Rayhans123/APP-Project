@@ -38,13 +38,10 @@ extension AppResponsive on BuildContext {
     return AppSpacing.page;
   }
 
-  /// Widest the page content may be. Desktop uses the full width so there
-  /// are no empty side margins on laptops, PCs, and wide web windows.
-  double get contentMaxWidth {
-    if (isDesktop) return double.infinity;
-    if (isTablet) return 760;
-    return double.infinity;
-  }
+  /// Widest the page content may be. Every screen size uses the full width,
+  /// so there are no empty left/right margins on desktop mode, tablets, or
+  /// wide web windows.
+  double get contentMaxWidth => double.infinity;
 
   /// Bottom sheets stay at a comfortable width on tablets and larger screens.
   BoxConstraints get sheetConstraints =>

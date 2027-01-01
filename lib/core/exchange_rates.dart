@@ -5,6 +5,13 @@ import 'package:http/http.dart' as http;
 
 import 'currencies.dart';
 
+export 'currencies.dart'
+    show
+        fallbackRate,
+        fallbackRatesFor,
+        fallbackUsdRates,
+        primaryRatesFromUsd;
+
 /// URL endpoint kurs milik sendiri (serverless function Vercel `api/rates`).
 ///
 /// Bisa diganti lewat `--dart-define=RATES_API_URL=https://...`.
@@ -25,44 +32,6 @@ String get ratesApiUrl {
   if (override.isNotEmpty) return override;
   if (kIsWeb) return '/api/rates';
   return _publicUsdRatesUrl;
-}
-
-/// Reference USD-based rates (how many units of a currency one USD buys).
-/// Used only when no live or saved rate is available yet, so a foreign wallet
-/// is never treated as 1:1 with the primary currency.
-const Map<String, double> fallbackUsdRates = {
-  'USD': 1,
-  'IDR': 16300,
-  'EUR': 0.92,
-  'SGD': 1.34,
-  'MYR': 4.45,
-  'JPY': 156,
-  'GBP': 0.79,
-  'AUD': 1.53,
-};
-
-/// Reference rates relative to [primary], ready for [toPrimaryAmount].
-Map<String, double> fallbackRatesFor(String primary) =>
-    primaryRatesFromUsd(fallbackUsdRates, primary);
-
-/// Converts a USD-based rate table (how many units of each currency one USD
-/// is worth) into the map used by [toPrimaryAmount]: how many units of
-/// [primary] one unit of each currency is worth.
-Map<String, double> primaryRatesFromUsd(
-  Map<String, double> usdRates,
-  String primary,
-) {
-  final code = primary.trim().toUpperCase();
-  final primaryPerUsd = usdRates[code];
-  if (primaryPerUsd == null || primaryPerUsd <= 0) return {};
-  final result = <String, double>{};
-  for (final currency in appCurrencies) {
-    if (currency.code == code) continue;
-    final perUsd = usdRates[currency.code];
-    if (perUsd == null || perUsd <= 0) continue;
-    result[currency.code] = primaryPerUsd / perUsd;
-  }
-  return result;
 }
 
 /// Re-expresses rates stored relative to [oldPrimary] so they are relative to
@@ -98,33 +67,39 @@ Map<String, double> rebaseRates({
 /// (which proxies a free USD-based rate source).
 class ExchangeRateService {
   ExchangeRateService({http.Client? client, this.endpoint})
-    : _client = client ?? http.Client();
+    : _client = client ?? http.Client(),
+      _ownsClient = client == null;
 
   final http.Client _client;
+  final bool _ownsClient;
   final String? endpoint;
 
   /// Downloads latest rates, keyed by currency code with USD as base.
   Future<Map<String, double>> fetchUsdRates() async {
     final url = (endpoint ?? ratesApiUrl).trim();
-    final response = await _client
-        .get(Uri.parse(url), headers: const {'Accept': 'application/json'})
-        .timeout(const Duration(seconds: 12));
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw HttpRateException('Kurs gagal diambil (${response.statusCode}).');
-    }
-    final decoded = jsonDecode(response.body);
-    final raw = decoded is Map ? decoded['rates'] : null;
-    if (raw is! Map) {
-      throw const HttpRateException('Format kurs tidak valid.');
-    }
-    final rates = <String, double>{};
-    for (final entry in raw.entries) {
-      final value = entry.value;
-      if (value is num && value > 0) {
-        rates[entry.key.toString().toUpperCase()] = value.toDouble();
+    try {
+      final response = await _client
+          .get(Uri.parse(url), headers: const {'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 12));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw HttpRateException('Kurs gagal diambil (${response.statusCode}).');
       }
+      final decoded = jsonDecode(response.body);
+      final raw = decoded is Map ? decoded['rates'] : null;
+      if (raw is! Map) {
+        throw const HttpRateException('Format kurs tidak valid.');
+      }
+      final rates = <String, double>{};
+      for (final entry in raw.entries) {
+        final value = entry.value;
+        if (value is num && value > 0) {
+          rates[entry.key.toString().toUpperCase()] = value.toDouble();
+        }
+      }
+      return rates;
+    } finally {
+      if (_ownsClient) _client.close();
     }
-    return rates;
   }
 
   /// Latest rates relative to [primary], ready for [toPrimaryAmount].

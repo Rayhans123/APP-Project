@@ -16,16 +16,19 @@ import '../../core/tag_rules.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/attachment_photo.dart';
 import '../wallets/wallet_form_sheet.dart';
+import '../../core/localization.dart';
 
 class TransactionFormScreen extends ConsumerStatefulWidget {
   const TransactionFormScreen({
     super.key,
     this.transactionId,
     this.initialKind = TransactionKind.expense,
+    this.initialAttachmentSource,
   });
 
   final int? transactionId;
   final TransactionKind initialKind;
+  final AttachmentSource? initialAttachmentSource;
 
   @override
   ConsumerState<TransactionFormScreen> createState() =>
@@ -65,6 +68,12 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadExisting());
     } else {
       _initialized = true;
+      final source = widget.initialAttachmentSource;
+      if (source != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _pickAttachmentSource(source);
+        });
+      }
     }
   }
 
@@ -113,20 +122,18 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Unggah Foto Bukti',
+              Text(tr('Unggah Foto Bukti'),
                 style: Theme.of(sheetContext).textTheme.titleLarge,
               ),
               const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Ambil foto langsung atau pilih dari galeri.',
+              Text(tr('Ambil foto langsung atau pilih dari galeri.'),
                 style: Theme.of(sheetContext).textTheme.bodySmall,
               ),
               const SizedBox(height: AppSpacing.md),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.photo_camera_outlined),
-                title: const Text('Ambil dari kamera'),
+                title: Text(tr('Ambil dari kamera')),
                 onTap: () => Navigator.of(
                   sheetContext,
                 ).pop(AttachmentSource.camera),
@@ -134,7 +141,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.photo_library_outlined),
-                title: const Text('Pilih dari galeri'),
+                title: Text(tr('Pilih dari galeri')),
                 onTap: () => Navigator.of(
                   sheetContext,
                 ).pop(AttachmentSource.gallery),
@@ -145,6 +152,10 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
       ),
     );
     if (source == null || !mounted) return;
+    await _pickAttachmentSource(source);
+  }
+
+  Future<void> _pickAttachmentSource(AttachmentSource source) async {
     try {
       final path = await AttachmentService.pickAndSave(source: source);
       if (path == null || !mounted) return;
@@ -314,9 +325,9 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
           ? Center(
               child: AppEmptyState(
                 icon: Icons.search_off,
-                title: 'Transaksi tidak ditemukan',
-                message: 'Data mungkin sudah dihapus.',
-                actionLabel: 'Kembali',
+                title: tr('Transaksi tidak ditemukan'),
+                message: tr('Data mungkin sudah dihapus.'),
+                actionLabel: tr('Kembali'),
                 onAction: () => Navigator.of(context).pop(),
               ),
             )
@@ -332,15 +343,15 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
               children: [
                 if (!_isEditing) ...[
                   SegmentedButton<TransactionKind>(
-                    segments: const [
+                    segments: [
                       ButtonSegment(
                         value: TransactionKind.income,
-                        label: Text('Pemasukan'),
+                        label: Text(tr('Pemasukan')),
                         icon: Icon(Icons.south_west, size: 18),
                       ),
                       ButtonSegment(
                         value: TransactionKind.expense,
-                        label: Text('Pengeluaran'),
+                        label: Text(tr('Pengeluaran')),
                         icon: Icon(Icons.north_east, size: 18),
                       ),
                     ],
@@ -355,7 +366,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                   ),
                   const SizedBox(height: AppSpacing.xl),
                 ],
-                Text('Nominal', style: text.labelLarge),
+                Text(tr('Nominal'), style: text.labelLarge),
                 const SizedBox(height: AppSpacing.sm),
                 TextField(
                   controller: _amountController,
@@ -364,7 +375,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                   style: text.displayLarge,
                   autofocus: !_isEditing,
                   decoration: InputDecoration(
-                    hintText: '0',
+                    hintText: tr('0'),
                     prefixText: currencyInfo(currencyCode).symbol,
                     prefixStyle: text.headlineMedium?.copyWith(
                       color: palette.textPrimary,
@@ -401,7 +412,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                       setState(() => _selectedMemberId = id),
                 ),
                 const SizedBox(height: AppSpacing.xxl),
-                Text('Tanggal', style: text.labelLarge),
+                Text(tr('Tanggal'), style: text.labelLarge),
                 const SizedBox(height: AppSpacing.sm),
                 AppCard(
                   onTap: _pickDate,
@@ -430,31 +441,30 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xxl),
-                Text('Catatan (opsional)', style: text.labelLarge),
+                Text(tr('Catatan (opsional)'), style: text.labelLarge),
                 const SizedBox(height: AppSpacing.sm),
                 TextField(
                   controller: _noteController,
                   maxLines: 3,
                   maxLength: 200,
-                  decoration: const InputDecoration(
-                    hintText: 'Contoh: makan siang di kantin',
+                  decoration: InputDecoration(
+                    hintText: tr('Contoh: makan siang di kantin'),
                     counterText: '',
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xxl),
-                Text(
-                  'Tag (opsional, pisahkan dengan koma)',
+                Text(tr('Tag (opsional, pisahkan dengan koma)'),
                   style: text.labelLarge,
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 TextField(
                   controller: _tagsController,
-                  decoration: const InputDecoration(
-                    hintText: 'Contoh: kerja, rutin',
+                  decoration: InputDecoration(
+                    hintText: tr('Contoh: kerja, rutin'),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xxl),
-                Text('Lampiran bukti (opsional)', style: text.labelLarge),
+                Text(tr('Lampiran bukti (opsional)'), style: text.labelLarge),
                 const SizedBox(height: AppSpacing.sm),
                 if (_attachmentPath.isNotEmpty) ...[
                   AttachmentPhoto(source: _attachmentPath),
@@ -479,7 +489,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                     if (_attachmentPath.isNotEmpty) ...[
                       const SizedBox(width: AppSpacing.sm),
                       IconButton(
-                        tooltip: 'Hapus lampiran',
+                        tooltip: tr('Hapus lampiran'),
                         onPressed: _removeAttachment,
                         icon: const Icon(Icons.delete_outline),
                       ),
@@ -548,10 +558,10 @@ class _CategoryPicker extends ConsumerWidget {
       children: [
         Row(
           children: [
-            Expanded(child: Text('Kategori', style: text.labelLarge)),
+            Expanded(child: Text(tr('Kategori'), style: text.labelLarge)),
             TextButton(
               onPressed: onManageCategories,
-              child: const Text('Kelola'),
+              child: Text(tr('Kelola')),
             ),
           ],
         ),
@@ -569,7 +579,7 @@ class _CategoryPicker extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.sm),
                 OutlinedButton(
                   onPressed: onManageCategories,
-                  child: const Text('Tambah kategori'),
+                  child: Text(tr('Tambah kategori')),
                 ),
               ],
             ),
@@ -631,11 +641,11 @@ class _MemberPicker extends ConsumerWidget {
         Row(
           children: [
             Expanded(
-              child: Text('Anggota keluarga (opsional)', style: text.labelLarge),
+              child: Text(tr('Anggota keluarga (opsional)'), style: text.labelLarge),
             ),
             TextButton(
               onPressed: () => context.push('/household'),
-              child: const Text('Kelola'),
+              child: Text(tr('Kelola')),
             ),
           ],
         ),
@@ -644,8 +654,10 @@ class _MemberPicker extends ConsumerWidget {
           AppCard(
             border: true,
             child: Text(
-              'Tambahkan anggota di menu Anggaran Bersama untuk menandai '
-              'transaksi milik seseorang.',
+              tr(
+                'Tambahkan anggota di menu Anggaran Bersama untuk menandai '
+                'transaksi milik seseorang.',
+              ),
               style: text.bodySmall,
             ),
           )
@@ -657,7 +669,10 @@ class _MemberPicker extends ConsumerWidget {
                 : 0,
             dropdownColor: palette.surfaceElevated,
             items: [
-              const DropdownMenuItem(value: 0, child: Text('Tanpa anggota')),
+              DropdownMenuItem(
+                value: 0,
+                child: Text(tr('Tanpa anggota')),
+              ),
               for (final member in members)
                 DropdownMenuItem(value: member.id, child: Text(member.name)),
             ],
@@ -698,8 +713,8 @@ class _WalletPicker extends ConsumerWidget {
       children: [
         Row(
           children: [
-            Expanded(child: Text('Dompet', style: text.labelLarge)),
-            TextButton(onPressed: onManageWallets, child: const Text('Kelola')),
+            Expanded(child: Text(tr('Dompet'), style: text.labelLarge)),
+            TextButton(onPressed: onManageWallets, child: Text(tr('Kelola'))),
           ],
         ),
         const SizedBox(height: AppSpacing.xs),
@@ -709,11 +724,11 @@ class _WalletPicker extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Belum ada dompet aktif.', style: text.bodyMedium),
+                Text(tr('Belum ada dompet aktif.'), style: text.bodyMedium),
                 const SizedBox(height: AppSpacing.sm),
                 OutlinedButton(
                   onPressed: onManageWallets,
-                  child: const Text('Buat dompet'),
+                  child: Text(tr('Buat dompet')),
                 ),
               ],
             ),
@@ -725,7 +740,7 @@ class _WalletPicker extends ConsumerWidget {
                 ? selectedId
                 : null,
             decoration: InputDecoration(
-              hintText: 'Pilih dompet',
+              hintText: tr('Pilih dompet'),
               errorText: errorText,
             ),
             dropdownColor: palette.surfaceElevated,

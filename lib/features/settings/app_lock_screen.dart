@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/app_lock.dart';
+import '../../core/localization.dart';
 
 /// Covers the app while the PIN has not been entered.
 class AppLockScreen extends ConsumerStatefulWidget {
@@ -117,7 +118,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.lg),
-                    Text('Finora terkunci', style: text.headlineLarge),
+                    Text(tr('Finora terkunci'), style: text.headlineLarge),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
                       'Masukkan PIN untuk membuka aplikasi.',
@@ -137,7 +138,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                       decoration: InputDecoration(
                         counterText: '',
                         errorText: _error,
-                        hintText: '••••',
+                        hintText: tr('••••'),
                       ),
                       onSubmitted: (_) => _submit(),
                     ),
@@ -156,7 +157,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                         child: OutlinedButton.icon(
                           onPressed: _checking ? null : _tryBiometric,
                           icon: const Icon(Icons.fingerprint, size: 20),
-                          label: const Text('Buka dengan biometrik'),
+                          label: Text(tr('Buka dengan biometrik')),
                         ),
                       ),
                     ],

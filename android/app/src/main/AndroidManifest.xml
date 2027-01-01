@@ -51,6 +51,36 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/keuangan_widget_info" />
         </receiver>
+        <receiver
+            android:name=".KeuanganWidgetChartProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/keuangan_widget_chart_info" />
+        </receiver>
+        <receiver
+            android:name=".KeuanganWidgetMinimalProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/keuangan_widget_minimal_info" />
+        </receiver>
+        <receiver
+            android:name=".KeuanganWidgetHistoryProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/keuangan_widget_riwayat_info" />
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

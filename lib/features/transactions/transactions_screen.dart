@@ -13,6 +13,7 @@ import '../../core/providers.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/motion_widgets.dart';
 import 'transaction_detail_sheet.dart';
+import '../../core/localization.dart';
 
 enum _PeriodPreset { all, thisMonth, last7Days, custom }
 
@@ -147,10 +148,10 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Transaksi'),
+        title: Text(tr('Transaksi')),
         actions: [
           IconButton(
-            tooltip: 'Kelola kategori',
+            tooltip: tr('Kelola kategori'),
             onPressed: () => context.push('/categories'),
             icon: const Icon(Icons.category_outlined),
           ),
@@ -162,7 +163,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
           '/transaction/new?kind=${_kind == TransactionKind.income ? 'income' : 'expense'}',
         ),
         icon: const Icon(Icons.add),
-        label: const Text('Catat Transaksi'),
+        label: Text(tr('Catat Transaksi')),
       ),
       body: Column(
         children: [
@@ -196,25 +197,25 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
               children: [
                 _KindChip(
-                  label: 'Semua',
+                  label: tr('Semua'),
                   selected: _kind == null,
                   onTap: () => setState(() => _kind = null),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 _KindChip(
-                  label: 'Pemasukan',
+                  label: tr('Pemasukan'),
                   selected: _kind == TransactionKind.income,
                   onTap: () => setState(() => _kind = TransactionKind.income),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 _KindChip(
-                  label: 'Pengeluaran',
+                  label: tr('Pengeluaran'),
                   selected: _kind == TransactionKind.expense,
                   onTap: () => setState(() => _kind = TransactionKind.expense),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 _KindChip(
-                  label: 'Dompet',
+                  label: tr('Dompet'),
                   selected: _walletId != null,
                   onTap: _openFilterSheet,
                 ),
@@ -245,7 +246,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                   ),
                   TextButton(
                     onPressed: _resetFilters,
-                    child: const Text('Reset'),
+                    child: Text(tr('Reset')),
                   ),
                 ],
               ),
@@ -541,7 +542,7 @@ class _FilterButton extends StatelessWidget {
       label: Text('$count'),
       backgroundColor: palette.primary,
       child: IconButton.filledTonal(
-        tooltip: 'Filter transaksi',
+        tooltip: tr('Filter transaksi'),
         onPressed: onPressed,
         style: IconButton.styleFrom(
           backgroundColor: palette.surface,
@@ -687,9 +688,9 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Filter Transaksi', style: text.titleLarge),
+              Text(tr('Filter Transaksi'), style: text.titleLarge),
               const SizedBox(height: AppSpacing.lg),
-              Text('Periode', style: text.labelLarge),
+              Text(tr('Periode'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               Wrap(
                 spacing: AppSpacing.sm,
@@ -715,7 +716,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                 ),
               ],
               const SizedBox(height: AppSpacing.xl),
-              Text('Kategori', style: text.labelLarge),
+              Text(tr('Kategori'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               DropdownButtonFormField<int?>(
                 isExpanded: true,
@@ -724,11 +725,11 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                     : null,
                 dropdownColor: palette.surfaceElevated,
                 decoration: const InputDecoration(),
-                hint: const Text('Semua kategori'),
+                hint: Text(tr('Semua kategori')),
                 items: [
-                  const DropdownMenuItem<int?>(
+                  DropdownMenuItem<int?>(
                     value: null,
-                    child: Text('Semua kategori'),
+                    child: Text(tr('Semua kategori')),
                   ),
                   ...categories.map(
                     (category) => DropdownMenuItem<int?>(
@@ -740,7 +741,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                 onChanged: (value) => setState(() => _categoryId = value),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Dompet', style: text.labelLarge),
+              Text(tr('Dompet'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               DropdownButtonFormField<int?>(
                 isExpanded: true,
@@ -749,11 +750,11 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                     : null,
                 dropdownColor: palette.surfaceElevated,
                 decoration: const InputDecoration(),
-                hint: const Text('Semua dompet'),
+                hint: Text(tr('Semua dompet')),
                 items: [
-                  const DropdownMenuItem<int?>(
+                  DropdownMenuItem<int?>(
                     value: null,
-                    child: Text('Semua dompet'),
+                    child: Text(tr('Semua dompet')),
                   ),
                   ...wallets.map(
                     (wallet) => DropdownMenuItem<int?>(
@@ -775,7 +776,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                         from: null,
                         to: null,
                       )),
-                      child: const Text('Reset'),
+                      child: Text(tr('Reset')),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.md),
@@ -787,7 +788,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                         from: _from,
                         to: _to,
                       )),
-                      child: const Text('Terapkan'),
+                      child: Text(tr('Terapkan')),
                     ),
                   ),
                 ],

@@ -55,11 +55,16 @@ app.*.map.json
 .env.*
 .env.example
 
+# Cache build dan cadangan lokal (tidak perlu di-commit)
+.gradle/
+_android_native_backup/
+/dist/
+
 #korewanandesuka
 .freebuff
 
-# Build output APK lokal (tidak perlu di-commit; salinan untuk Vercel ada di web/download)
-/dist/
+# Build output APK lokal. Rilis APK memakai GitHub Releases, bukan di-commit.
+web/download/*.apk
 
 # Kunci tanda tangan rilis Android
 *.jks

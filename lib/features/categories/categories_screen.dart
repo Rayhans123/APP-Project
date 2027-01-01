@@ -9,6 +9,7 @@ import '../../core/app_icons.dart';
 import '../../core/db/database.dart';
 import '../../core/providers.dart';
 import '../../widgets/app_widgets.dart';
+import '../../core/localization.dart';
 
 class CategoriesScreen extends ConsumerStatefulWidget {
   const CategoriesScreen({super.key});
@@ -23,10 +24,10 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
   Future<void> _archive(Category category) async {
     final confirmed = await showConfirmDialog(
       context,
-      title: 'Arsipkan kategori?',
+      title: tr('Arsipkan kategori?'),
       message:
           'Kategori "${category.name}" tidak akan muncul saat mencatat transaksi baru. Transaksi lama tetap menampilkan kategori ini.',
-      confirmLabel: 'Arsipkan',
+      confirmLabel: tr('Arsipkan'),
       destructive: false,
     );
     if (!confirmed) return;
@@ -48,12 +49,12 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     final categoriesAsync = ref.watch(categoriesProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Kategori')),
+      appBar: AppBar(title: Text(tr('Kategori'))),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'fab-categories',
         onPressed: () => showCategoryFormSheet(context, kind: _kind),
         icon: const Icon(Icons.add),
-        label: const Text('Kategori'),
+        label: Text(tr('Kategori')),
       ),
       body: Column(
         children: [
@@ -69,7 +70,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
               runSpacing: AppSpacing.sm,
               children: [
                 ChoiceChip(
-                  label: const Text('Pengeluaran'),
+                  label: Text(tr('Pengeluaran')),
                   selected: _kind == TransactionKind.expense,
                   showCheckmark: false,
                   selectedColor: palette.expense.withValues(alpha: 0.16),
@@ -78,7 +79,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 ChoiceChip(
-                  label: const Text('Pemasukan'),
+                  label: Text(tr('Pemasukan')),
                   selected: _kind == TransactionKind.income,
                   showCheckmark: false,
                   selectedColor: palette.income.withValues(alpha: 0.16),
@@ -101,10 +102,10 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                     children: [
                       AppEmptyState(
                         icon: Icons.category_outlined,
-                        title: 'Belum ada kategori',
+                        title: tr('Belum ada kategori'),
                         message:
                             'Tambahkan kategori ${_kind.label.toLowerCase()} untuk mengelompokkan transaksi.',
-                        actionLabel: 'Tambah kategori',
+                        actionLabel: tr('Tambah kategori'),
                         onAction: () =>
                             showCategoryFormSheet(context, kind: _kind),
                       ),
@@ -169,11 +170,11 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                           if (category.archived)
                             TextButton(
                               onPressed: () => _restore(category),
-                              child: const Text('Pulihkan'),
+                              child: Text(tr('Pulihkan')),
                             )
                           else
                             PopupMenuButton<String>(
-                              tooltip: 'Opsi kategori',
+                              tooltip: tr('Opsi kategori'),
                               icon: Icon(
                                 Icons.more_vert,
                                 color: palette.textSecondary,
@@ -189,14 +190,14 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                                   _archive(category);
                                 }
                               },
-                              itemBuilder: (context) => const [
+                              itemBuilder: (context) => [
                                 PopupMenuItem(
                                   value: 'edit',
-                                  child: Text('Edit'),
+                                  child: Text(tr('Edit')),
                                 ),
                                 PopupMenuItem(
                                   value: 'archive',
-                                  child: Text('Arsipkan'),
+                                  child: Text(tr('Arsipkan')),
                                 ),
                               ],
                             ),
@@ -329,13 +330,13 @@ class _CategoryFormSheetState extends ConsumerState<_CategoryFormSheet> {
                 textCapitalization: TextCapitalization.words,
                 maxLength: 60,
                 decoration: InputDecoration(
-                  hintText: 'Nama kategori',
+                  hintText: tr('Nama kategori'),
                   errorText: _nameError,
                   counterText: '',
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Ikon', style: text.labelLarge),
+              Text(tr('Ikon'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               Wrap(
                 spacing: AppSpacing.sm,
@@ -373,7 +374,7 @@ class _CategoryFormSheetState extends ConsumerState<_CategoryFormSheet> {
                 }).toList(),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Warna', style: text.labelLarge),
+              Text(tr('Warna'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               Wrap(
                 spacing: AppSpacing.md,

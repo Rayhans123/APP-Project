@@ -11,6 +11,7 @@ import '../../core/format.dart';
 import '../../core/providers.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/attachment_photo.dart';
+import '../../core/localization.dart';
 
 Future<void> showTransactionActionsSheet(
   BuildContext context,
@@ -81,22 +82,22 @@ class _TransactionDetailSheet extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.xl),
             _DetailRow(
-              label: 'Kategori',
+              label: tr('Kategori'),
               value: isTransfer
                   ? 'Transfer antar-dompet'
                   : details.category?.name ?? 'Tanpa kategori',
             ),
             _DetailRow(
-              label: 'Dompet',
+              label: tr('Dompet'),
               value: isTransfer
                   ? '${details.wallet.name} → ${details.toWallet?.name ?? '-'}'
                   : details.wallet.name,
             ),
             if (memberName != null)
-              _DetailRow(label: 'Anggota', value: memberName),
-            _DetailRow(label: 'Tanggal', value: formatDate(entry.date)),
+              _DetailRow(label: tr('Anggota'), value: memberName),
+            _DetailRow(label: tr('Tanggal'), value: formatDate(entry.date)),
             _DetailRow(
-              label: 'Catatan',
+              label: tr('Catatan'),
               value: entry.note.trim().isEmpty ? '-' : entry.note.trim(),
             ),
             if (entryTags(entry).isNotEmpty)
@@ -107,7 +108,7 @@ class _TransactionDetailSheet extends ConsumerWidget {
                   children: [
                     SizedBox(
                       width: 96,
-                      child: Text('Tag', style: text.bodyMedium),
+                      child: Text(tr('Tag'), style: text.bodyMedium),
                     ),
                     Expanded(
                       child: Wrap(
@@ -136,8 +137,7 @@ class _TransactionDetailSheet extends ConsumerWidget {
               ),
             if (isTransfer) ...[
               const SizedBox(height: AppSpacing.sm),
-              Text(
-                'Transfer tidak dihitung sebagai pemasukan atau pengeluaran.',
+              Text(tr('Transfer tidak dihitung sebagai pemasukan atau pengeluaran.'),
                 style: text.bodySmall,
               ),
             ],
@@ -146,10 +146,9 @@ class _TransactionDetailSheet extends ConsumerWidget {
               Row(
                 children: [
                   Expanded(
-                    child: Text('Lampiran bukti', style: text.bodyMedium),
+                    child: Text(tr('Lampiran bukti'), style: text.bodyMedium),
                   ),
-                  Text(
-                    'Ketuk untuk memperbesar',
+                  Text(tr('Ketuk untuk memperbesar'),
                     style: text.bodySmall?.copyWith(
                       color: palette.textDisabled,
                     ),
@@ -167,8 +166,8 @@ class _TransactionDetailSheet extends ConsumerWidget {
                     onPressed: () async {
                       final confirmed = await showConfirmDialog(
                         context,
-                        title: 'Hapus transaksi?',
-                        message: 'Transaksi ini akan dihapus dan saldo dompet diperbarui. Tindakan ini tidak dapat dibatalkan.',
+                        title: tr('Hapus transaksi?'),
+                        message: tr('Transaksi ini akan dihapus dan saldo dompet diperbarui. Tindakan ini tidak dapat dibatalkan.'),
                       );
                       if (!confirmed) return;
 
@@ -196,7 +195,7 @@ class _TransactionDetailSheet extends ConsumerWidget {
                       side: BorderSide(color: palette.error),
                     ),
                     icon: const Icon(Icons.delete_outline, size: 18),
-                    label: const Text('Hapus'),
+                    label: Text(tr('Hapus')),
                   ),
                 ),
                 if (!isTransfer) ...[
@@ -208,7 +207,7 @@ class _TransactionDetailSheet extends ConsumerWidget {
                         context.push('/transaction/${entry.id}/edit');
                       },
                       icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: const Text('Edit'),
+                      label: Text(tr('Edit')),
                     ),
                   ),
                 ],

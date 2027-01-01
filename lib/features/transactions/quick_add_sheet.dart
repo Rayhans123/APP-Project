@@ -13,6 +13,7 @@ import '../../core/providers.dart';
 import '../../core/tag_rules.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/attachment_photo.dart';
+import '../../core/localization.dart';
 
 /// Small form for a fast entry: amount, kind, and category only. Used from the
 /// dashboard so a coffee can be recorded in a few taps.
@@ -99,15 +100,14 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Unggah Foto Bukti',
+              Text(tr('Unggah Foto Bukti'),
                 style: Theme.of(sheetContext).textTheme.titleLarge,
               ),
               const SizedBox(height: AppSpacing.md),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.photo_camera_outlined),
-                title: const Text('Ambil dari kamera'),
+                title: Text(tr('Ambil dari kamera')),
                 onTap: () => Navigator.of(
                   sheetContext,
                 ).pop(AttachmentSource.camera),
@@ -115,7 +115,7 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.photo_library_outlined),
-                title: const Text('Pilih dari galeri'),
+                title: Text(tr('Pilih dari galeri')),
                 onTap: () => Navigator.of(
                   sheetContext,
                 ).pop(AttachmentSource.gallery),
@@ -178,25 +178,25 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
     final name = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Simpan sebagai template'),
+        title: Text(tr('Simpan sebagai template')),
         content: TextField(
           controller: controller,
           autofocus: true,
           maxLength: 60,
-          decoration: const InputDecoration(
-            labelText: 'Nama template',
+          decoration: InputDecoration(
+            labelText: tr('Nama template'),
             counterText: '',
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Batal'),
+            child: Text(tr('Batal')),
           ),
           FilledButton(
             onPressed: () =>
                 Navigator.of(dialogContext).pop(controller.text.trim()),
-            child: const Text('Simpan'),
+            child: Text(tr('Simpan')),
           ),
         ],
       ),
@@ -293,17 +293,17 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
             children: [
               Row(
                 children: [
-                  Expanded(child: Text('Catat Cepat', style: text.titleLarge)),
+                  Expanded(child: Text(tr('Catat Cepat'), style: text.titleLarge)),
                   SegmentedButton<TransactionKind>(
                     showSelectedIcon: false,
-                    segments: const [
+                    segments: [
                       ButtonSegment(
                         value: TransactionKind.expense,
-                        label: Text('Keluar'),
+                        label: Text(tr('Keluar')),
                       ),
                       ButtonSegment(
                         value: TransactionKind.income,
-                        label: Text('Masuk'),
+                        label: Text(tr('Masuk')),
                       ),
                     ],
                     selected: {_kind},
@@ -316,7 +316,7 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
               ),
               if (templates.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.lg),
-                Text('Template cepat', style: text.labelLarge),
+                Text(tr('Template cepat'), style: text.labelLarge),
                 const SizedBox(height: AppSpacing.sm),
                 Wrap(
                   spacing: AppSpacing.sm,
@@ -342,13 +342,13 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
                 inputFormatters: const [RupiahInputFormatter()],
                 style: text.headlineMedium,
                 decoration: InputDecoration(
-                  hintText: '0',
+                  hintText: tr('0'),
                   prefixText: 'Rp ',
                   errorText: _amountError,
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              Text('Kategori', style: text.labelLarge),
+              Text(tr('Kategori'), style: text.labelLarge),
               const SizedBox(height: AppSpacing.sm),
               Wrap(
                 spacing: AppSpacing.sm,
@@ -382,7 +382,7 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
                     ? _walletId
                     : null,
                 dropdownColor: palette.surfaceElevated,
-                decoration: const InputDecoration(labelText: 'Dompet'),
+                decoration: InputDecoration(labelText: tr('Dompet')),
                 items: [
                   for (final wallet in wallets)
                     DropdownMenuItem<int>(
@@ -396,8 +396,8 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
               TextField(
                 controller: _noteController,
                 textInputAction: TextInputAction.done,
-                decoration: const InputDecoration(
-                  hintText: 'Catatan (opsional)',
+                decoration: InputDecoration(
+                  hintText: tr('Catatan (opsional)'),
                 ),
                 onSubmitted: (_) => _saving ? null : _save(),
               ),
@@ -422,7 +422,7 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
                   if (_attachmentPath.isNotEmpty) ...[
                     const SizedBox(width: AppSpacing.sm),
                     IconButton(
-                      tooltip: 'Hapus foto',
+                      tooltip: tr('Hapus foto'),
                       onPressed: _saving ? null : _removeAttachment,
                       icon: const Icon(Icons.delete_outline),
                     ),
@@ -435,7 +435,7 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
                 child: TextButton.icon(
                   onPressed: _saving ? null : _saveTemplate,
                   icon: const Icon(Icons.bookmark_add_outlined, size: 18),
-                  label: const Text('Simpan sebagai template'),
+                  label: Text(tr('Simpan sebagai template')),
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
@@ -450,7 +450,7 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
                           color: Colors.white,
                         ),
                       )
-                    : const Text('Simpan'),
+                    : Text(tr('Simpan')),
               ),
             ],
           ),

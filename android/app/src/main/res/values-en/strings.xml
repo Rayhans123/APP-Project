@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label_catat">Finora · Quick Entry</string>
+    <string name="widget_label_grafik">Finora · Cash Flow Chart</string>
+    <string name="widget_label_minimal">Finora · Minimal Balance</string>
+    <string name="widget_label_riwayat">Finora · History</string>
+    <string name="widget_label_ringkasan">Finora · Quick Entry</string>
+    <string name="widget_label_minimal_old">Finora · Minimal Balance</string>
+    <string name="widget_description">Total balance, quick entry, photo and camera buttons with daily and monthly income and expense summary</string>
+    <string name="widget_description_grafik">Total balance, daily and monthly cash flow charts, plus income and expense buttons</string>
+    <string name="widget_description_minimal">Total balance, list of multiple wallets, plus income and expense buttons</string>
+    <string name="widget_description_riwayat">Income and expense buttons plus recent transaction history</string>
+    <string name="widget_action_expense">Out</string>
+    <string name="widget_action_income">In</string>
+    <string name="widget_action_photo">Photo</string>
+    <string name="widget_action_camera">Camera</string>
+    <string name="widget_today_income_label">In (Today)</string>
+    <string name="widget_today_expense_label">Out (Today)</string>
+    <string name="widget_month_income_label">In (This Month)</string>
+    <string name="widget_month_expense_label">Out (This Month)</string>
+    <string name="widget_title_grafik">Cash Flow Chart · Finora</string>
+    <string name="widget_title_riwayat">History · Finora</string>
+    <string name="widget_balance_label">Total Balance</string>
+    <string name="widget_chart_day_description">Income and expense chart for the last 7 days</string>
+    <string name="widget_chart_month_description">Income and expense chart for the last 6 months</string>
+    <string name="widget_chart_day_fallback">Daily · In Rp0 · Out Rp0</string>
+    <string name="widget_chart_month_fallback">Monthly · In Rp0 · Out Rp0</string>
+    <string name="widget_chart_day_total">Daily · In %1$s · Out %2$s</string>
+    <string name="widget_chart_month_total">Monthly · In %1$s · Out %2$s</string>
+    <string name="widget_chart_note">Chart for the last 7 days &amp; 6 months</string>
+    <string name="widget_history_empty">No transactions yet</string>
+    <string name="widget_toggle_hide">Hide balance</string>
+    <string name="widget_toggle_show">Show balance</string>
+</resources>

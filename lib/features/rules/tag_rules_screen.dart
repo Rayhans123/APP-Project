@@ -6,6 +6,7 @@ import '../../app/theme/app_theme.dart';
 import '../../core/db/database.dart';
 import '../../core/providers.dart';
 import '../../widgets/app_widgets.dart';
+import '../../core/localization.dart';
 
 /// Rules that add a tag or a category automatically when the note of a new
 /// transaction contains a keyword.
@@ -103,9 +104,9 @@ class TagRulesScreen extends ConsumerWidget {
   ) async {
     final confirmed = await showConfirmDialog(
       context,
-      title: 'Hapus aturan?',
+      title: tr('Hapus aturan?'),
       message:
-          'Transaksi lama tidak berubah. Aturan ini hanya berhenti dipakai.',
+          tr('Transaksi lama tidak berubah. Aturan ini hanya berhenti dipakai.'),
     );
     if (!confirmed) return;
     await ref.read(databaseProvider).deleteTagRule(rule.id);
@@ -120,9 +121,9 @@ class TagRulesScreen extends ConsumerWidget {
   ) async {
     final confirmed = await showConfirmDialog(
       context,
-      title: 'Hapus aturan?',
+      title: tr('Hapus aturan?'),
       message:
-          'Transaksi lama tidak berubah. Aturan ini hanya berhenti dipakai.',
+          tr('Transaksi lama tidak berubah. Aturan ini hanya berhenti dipakai.'),
     );
     if (!confirmed) return;
     await ref.read(databaseProvider).deleteCategoryRule(rule.id);
@@ -143,7 +144,7 @@ class TagRulesScreen extends ConsumerWidget {
     };
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Aturan Otomatis')),
+      appBar: AppBar(title: Text(tr('Aturan Otomatis'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.page,
@@ -177,7 +178,7 @@ class TagRulesScreen extends ConsumerWidget {
           const SizedBox(height: AppSpacing.xl),
           SectionHeader(
             title: 'Aturan Tag (${rules.length})',
-            actionLabel: 'Tambah',
+            actionLabel: tr('Tambah'),
             onAction: () => _editTag(context, ref),
           ),
           if (rules.isEmpty)
@@ -185,10 +186,10 @@ class TagRulesScreen extends ConsumerWidget {
               border: true,
               child: AppEmptyState(
                 icon: Icons.rule,
-                title: 'Belum ada aturan tag',
+                title: tr('Belum ada aturan tag'),
                 message:
-                    'Contoh: catatan berisi "indomaret" diberi tag belanja.',
-                actionLabel: 'Buat aturan',
+                    tr('Contoh: catatan berisi "indomaret" diberi tag belanja.'),
+                actionLabel: tr('Buat aturan'),
                 onAction: () => _editTag(context, ref),
                 compact: true,
               ),
@@ -222,7 +223,7 @@ class TagRulesScreen extends ConsumerWidget {
                               .setTagRuleActive(rule.id, value),
                         ),
                         IconButton(
-                          tooltip: 'Hapus aturan',
+                          tooltip: tr('Hapus aturan'),
                           onPressed: () => _deleteTag(context, ref, rule),
                           icon: const Icon(Icons.delete_outline, size: 20),
                         ),
@@ -234,7 +235,7 @@ class TagRulesScreen extends ConsumerWidget {
           const SizedBox(height: AppSpacing.xl),
           SectionHeader(
             title: 'Aturan Kategori (${categoryRules.length})',
-            actionLabel: 'Tambah',
+            actionLabel: tr('Tambah'),
             onAction: () => _editCategory(context, ref),
           ),
           if (categoryRules.isEmpty)
@@ -242,11 +243,11 @@ class TagRulesScreen extends ConsumerWidget {
               border: true,
               child: AppEmptyState(
                 icon: Icons.category_outlined,
-                title: 'Belum ada aturan kategori',
+                title: tr('Belum ada aturan kategori'),
                 message:
                     'Contoh: catatan berisi "indomaret" otomatis masuk '
                     'kategori Belanja saat impor CSV.',
-                actionLabel: 'Buat aturan',
+                actionLabel: tr('Buat aturan'),
                 onAction: () => _editCategory(context, ref),
                 compact: true,
               ),
@@ -283,7 +284,7 @@ class TagRulesScreen extends ConsumerWidget {
                               .setCategoryRuleActive(rule.id, value),
                         ),
                         IconButton(
-                          tooltip: 'Hapus aturan',
+                          tooltip: tr('Hapus aturan'),
                           onPressed: () =>
                               _deleteCategory(context, ref, rule),
                           icon: const Icon(Icons.delete_outline, size: 20),
@@ -351,17 +352,17 @@ class _TagRuleDialogState extends State<_TagRuleDialog> {
           TextField(
             controller: _pattern,
             autofocus: widget.rule == null,
-            decoration: const InputDecoration(
-              labelText: 'Kata kunci di catatan',
-              hintText: 'mis. indomaret',
+            decoration: InputDecoration(
+              labelText: tr('Kata kunci di catatan'),
+              hintText: tr('mis. indomaret'),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
           TextField(
             controller: _tag,
-            decoration: const InputDecoration(
-              labelText: 'Tag yang dipasang',
-              hintText: 'mis. belanja',
+            decoration: InputDecoration(
+              labelText: tr('Tag yang dipasang'),
+              hintText: tr('mis. belanja'),
               prefixText: '#',
             ),
             onSubmitted: (_) => canSave ? _submit() : null,
@@ -379,11 +380,11 @@ class _TagRuleDialogState extends State<_TagRuleDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Batal'),
+          child: Text(tr('Batal')),
         ),
         FilledButton(
           onPressed: canSave ? _submit : null,
-          child: const Text('Simpan'),
+          child: Text(tr('Simpan')),
         ),
       ],
     );
@@ -443,9 +444,9 @@ class _CategoryRuleDialogState extends State<_CategoryRuleDialog> {
           TextField(
             controller: _pattern,
             autofocus: widget.rule == null,
-            decoration: const InputDecoration(
-              labelText: 'Kata kunci di catatan',
-              hintText: 'mis. indomaret',
+            decoration: InputDecoration(
+              labelText: tr('Kata kunci di catatan'),
+              hintText: tr('mis. indomaret'),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -475,13 +476,13 @@ class _CategoryRuleDialogState extends State<_CategoryRuleDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Batal'),
+          child: Text(tr('Batal')),
         ),
         FilledButton(
           onPressed: _pattern.text.trim().isEmpty || _categoryId == null
               ? null
               : _submit,
-          child: const Text('Simpan'),
+          child: Text(tr('Simpan')),
         ),
       ],
     );

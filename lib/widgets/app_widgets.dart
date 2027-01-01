@@ -7,6 +7,7 @@ import '../core/currencies.dart';
 import '../core/db/database.dart';
 import '../core/format.dart';
 import '../core/providers.dart';
+import '../core/localization.dart';
 
 
 /// Currency selector used by forms that store an amount in a chosen currency.
@@ -204,7 +205,7 @@ class AppErrorState extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppEmptyState(
       icon: Icons.error_outline,
-      title: 'Gagal memuat data',
+      title: tr('Gagal memuat data'),
       message: message,
       actionLabel: onRetry == null ? null : 'Coba lagi',
       onAction: onRetry,
@@ -373,7 +374,7 @@ class AppSearchField extends StatelessWidget {
         suffixIcon: controller.text.isEmpty
             ? null
             : IconButton(
-                tooltip: 'Hapus pencarian',
+                tooltip: tr('Hapus pencarian'),
                 icon: const Icon(Icons.close),
                 onPressed: () {
                   controller.clear();

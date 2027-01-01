@@ -7,6 +7,7 @@ import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/app_icons.dart';
 import '../../core/currencies.dart';
+import '../../core/balance.dart';
 import '../../core/db/database.dart';
 import '../../core/format.dart';
 import '../../core/providers.dart';
@@ -14,9 +15,11 @@ import '../../core/reports.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/cash_flow_chart.dart';
 import '../../widgets/motion_widgets.dart';
+import '../../widgets/period_picker.dart';
 import '../planning/savings_goal_form_sheet.dart';
 import '../transactions/quick_add_sheet.dart';
 import '../transactions/transaction_detail_sheet.dart';
+import '../../core/localization.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -41,7 +44,7 @@ class DashboardScreen extends ConsumerWidget {
           }
         },
         icon: const Icon(Icons.bolt),
-        label: const Text('Catat Cepat'),
+        label: Text(tr('Catat Cepat')),
       ),
       body: SafeArea(
         child: balancesAsync.when(
@@ -49,11 +52,7 @@ class DashboardScreen extends ConsumerWidget {
           error: (error, _) => AppErrorState(message: '$error'),
           data: (balances) {
             final convert = ref.watch(amountConverterProvider);
-            final total = balances.fold<int>(
-              0,
-              (sum, item) =>
-                  sum + convert(item.balance, item.wallet.currencyCode),
-            );
+            final total = computeTotalBalance(balances, convert);
             final activeWallets = balances
                 .where((b) => !b.wallet.archived)
                 .toList();
@@ -64,7 +63,7 @@ class DashboardScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Halo,', style: text.headlineLarge),
+                      Text(tr('Halo,'), style: text.headlineLarge),
                       const SizedBox(height: 2),
                       Text(
                         formatDate(DateTime.now()),
@@ -76,7 +75,7 @@ class DashboardScreen extends ConsumerWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Pengaturan',
+                  tooltip: tr('Pengaturan'),
                   onPressed: () => context.push('/settings'),
                   style: IconButton.styleFrom(
                     backgroundColor: palette.surface,
@@ -93,8 +92,8 @@ class DashboardScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SectionHeader(
-                  title: 'Dompet & Rekening',
-                  actionLabel: 'Kelola',
+                  title: tr('Dompet & Rekening'),
+                  actionLabel: tr('Kelola'),
                   onAction: () => context.go('/wallets'),
                   trailing: IconButton(
                     onPressed: () =>
@@ -117,10 +116,10 @@ class DashboardScreen extends ConsumerWidget {
                     border: true,
                     child: AppEmptyState(
                       icon: Icons.account_balance_wallet_outlined,
-                      title: 'Belum ada dompet',
+                      title: tr('Belum ada dompet'),
                       message:
-                          'Buat dompet pertama untuk mulai mencatat transaksi.',
-                      actionLabel: 'Buat dompet',
+                          tr('Buat dompet pertama untuk mulai mencatat transaksi.'),
+                      actionLabel: tr('Buat dompet'),
                       onAction: () => context.go('/wallets'),
                       compact: true,
                     ),
@@ -146,8 +145,8 @@ class DashboardScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SectionHeader(
-                  title: 'Transaksi Terakhir',
-                  actionLabel: 'Lihat semua',
+                  title: tr('Transaksi Terakhir'),
+                  actionLabel: tr('Lihat semua'),
                   onAction: () => context.go('/transactions'),
                 ),
                 const _RecentTransactions(),
@@ -278,8 +277,7 @@ class _BalanceCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  'Total Saldo',
+                child: Text(tr('Total Saldo'),
                   style: text.bodySmall?.copyWith(
                     color: palette.textSecondary,
                     letterSpacing: 0.6,
@@ -353,7 +351,7 @@ class _BalanceCard extends StatelessWidget {
               Expanded(
                 child: _BalanceSplit(
                   icon: Icons.south_west,
-                  label: 'Pemasukan',
+                  label: tr('Pemasukan'),
                   amount: income,
                   color: palette.income,
                   delta: deltaLabel(income, previousIncome),
@@ -364,7 +362,7 @@ class _BalanceCard extends StatelessWidget {
               Expanded(
                 child: _BalanceSplit(
                   icon: Icons.north_east,
-                  label: 'Pengeluaran',
+                  label: tr('Pengeluaran'),
                   amount: expense,
                   color: palette.expense,
                   delta: deltaLabel(expense, previousExpense),
@@ -488,7 +486,7 @@ class _QuickActions extends StatelessWidget {
             SizedBox(
               width: width,
               child: _QuickAction(
-                label: 'Pemasukan',
+                label: tr('Pemasukan'),
                 icon: Icons.south_west,
                 color: palette.income,
                 heroTag: 'quick-action-income',
@@ -498,7 +496,7 @@ class _QuickActions extends StatelessWidget {
             SizedBox(
               width: width,
               child: _QuickAction(
-                label: 'Pengeluaran',
+                label: tr('Pengeluaran'),
                 icon: Icons.north_east,
                 color: palette.expense,
                 heroTag: 'quick-action-expense',
@@ -508,7 +506,7 @@ class _QuickActions extends StatelessWidget {
             SizedBox(
               width: width,
               child: _QuickAction(
-                label: 'Transfer',
+                label: tr('Transfer'),
                 icon: Icons.swap_horiz,
                 color: palette.primary,
                 onTap: () => context.push('/transfer'),
@@ -517,7 +515,7 @@ class _QuickActions extends StatelessWidget {
             SizedBox(
               width: width,
               child: _QuickAction(
-                label: 'Nabung',
+                label: tr('Nabung'),
                 icon: Icons.savings_outlined,
                 color: palette.warning,
                 onTap: () async {
@@ -669,6 +667,20 @@ class _WalletMiniCard extends StatelessWidget {
 
 enum _TrendRange { weekly, monthly, yearly }
 
+extension on _TrendRange {
+  ReportPeriod get period => switch (this) {
+    _TrendRange.weekly => ReportPeriod.weekly,
+    _TrendRange.monthly => ReportPeriod.monthly,
+    _TrendRange.yearly => ReportPeriod.yearly,
+  };
+
+  int get length => switch (this) {
+    _TrendRange.weekly => 5,
+    _TrendRange.monthly => 6,
+    _TrendRange.yearly => 5,
+  };
+}
+
 class _CashFlowCard extends ConsumerStatefulWidget {
   const _CashFlowCard();
 
@@ -678,63 +690,245 @@ class _CashFlowCard extends ConsumerStatefulWidget {
 
 class _CashFlowCardState extends ConsumerState<_CashFlowCard> {
   _TrendRange _range = _TrendRange.monthly;
+  DateTime _anchor = DateTime.now();
 
-  (ReportPeriod, int) get _config => switch (_range) {
-    _TrendRange.weekly => (ReportPeriod.weekly, 5),
-    _TrendRange.monthly => (ReportPeriod.monthly, 6),
-    _TrendRange.yearly => (ReportPeriod.yearly, 5),
-  };
+  void _selectRange(_TrendRange range) {
+    setState(() {
+      _range = range;
+      _anchor = DateTime.now();
+    });
+  }
+
+  void _shift(int delta) {
+    setState(() => _anchor = shiftReportAnchor(_range.period, _anchor, delta));
+  }
+
+  bool get _canGoForward {
+    final next = reportRange(
+      _range.period,
+      shiftReportAnchor(_range.period, _anchor, 1),
+    );
+    return next.start.isBefore(DateTime.now());
+  }
+
+  Future<void> _pickAnchor() async {
+    final picked = await pickReportAnchor(context, _range.period, _anchor);
+    if (picked == null || !mounted) return;
+    setState(() => _anchor = picked);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final text = Theme.of(context).textTheme;
     final transactions = ref.watch(transactionsProvider).value ?? const [];
-    final (period, length) = _config;
+    final period = _range.period;
     final slices = buildTrend(
       transactions: transactions,
       period: period,
-      anchor: DateTime.now(),
-      length: length,
+      anchor: _anchor,
+      length: _range.length,
       converter: ref.watch(amountConverterProvider),
     );
+    final rangeLabel = reportRangeLabel(period, reportRange(period, _anchor));
     final hasData = slices.any((s) => s.income > 0 || s.expense > 0);
+    final incomeTotal = slices.fold<int>(0, (sum, s) => sum + s.income);
+    final expenseTotal = slices.fold<int>(0, (sum, s) => sum + s.expense);
 
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Statistik Arus Kas', style: text.titleMedium),
+                    Text(tr('Statistik Arus Kas'), style: text.titleMedium),
                     const SizedBox(height: 2),
-                    Text('Perbandingan masuk & keluar', style: text.bodySmall),
+                    Text(tr('Perbandingan masuk & keluar'), style: text.bodySmall),
                   ],
                 ),
               ),
-              _RangeToggle(
-                range: _range,
-                onChanged: (range) => setState(() => _range = range),
+              const SizedBox(width: AppSpacing.sm),
+              _RangeToggle(range: _range, onChanged: _selectRange),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              IconButton(
+                onPressed: () => _shift(-1),
+                tooltip: tr('Periode sebelumnya'),
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.chevron_left),
+              ),
+              Expanded(
+                child: Tooltip(
+                  message: tr('Pilih periode grafik'),
+                  child: Semantics(
+                    button: true,
+                    label: 'Periode grafik: $rangeLabel',
+                    child: InkWell(
+                      onTap: _pickAnchor,
+                      borderRadius: BorderRadius.circular(AppRadius.input),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.xs,
+                          horizontal: AppSpacing.xs,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.calendar_month_outlined,
+                              size: 15,
+                              color: palette.primary,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Flexible(
+                              child: Text(
+                                rangeLabel,
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.bodySmall?.copyWith(
+                                  color: palette.textPrimary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            Icon(
+                              Icons.expand_more,
+                              size: 15,
+                              color: palette.textSecondary,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: _canGoForward ? () => _shift(1) : null,
+                tooltip: tr('Periode berikutnya'),
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.chevron_right),
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacing.sm),
           if (!hasData)
-            const AppEmptyState(
+            AppEmptyState(
               icon: Icons.bar_chart,
-              title: 'Belum ada data grafik',
-              message: 'Grafik muncul setelah ada pemasukan atau pengeluaran.',
+              title: tr('Belum ada data grafik'),
+              message: tr('Grafik muncul setelah ada pemasukan atau pengeluaran.'),
               compact: true,
             )
           else ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _CashTotalBox(
+                    label: tr('Pemasukan'),
+                    amount: incomeTotal,
+                    color: palette.income,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: _CashTotalBox(
+                    label: tr('Pengeluaran'),
+                    amount: expenseTotal,
+                    color: palette.expense,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
             CashFlowBarChart(slices: slices, height: 150, showGrid: false),
             const SizedBox(height: AppSpacing.md),
             const CashFlowLegend(),
           ],
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            tr(
+              'Ketuk tanggal untuk melihat minggu, bulan, atau tahun lain, '
+              'termasuk periode yang sudah lewat.',
+            ),
+            style: text.bodySmall?.copyWith(color: palette.textDisabled),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One side-by-side total above the cash flow chart.
+class _CashTotalBox extends StatelessWidget {
+  const _CashTotalBox({
+    required this.label,
+    required this.amount,
+    required this.color,
+  });
+
+  final String label;
+  final int amount;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final text = Theme.of(context).textTheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: palette.surfaceElevated,
+        borderRadius: BorderRadius.circular(AppRadius.input),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.bodySmall,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              formatRupiah(amount),
+              style: text.titleMedium?.copyWith(
+                color: color,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -815,8 +1009,8 @@ class _RecentTransactions extends ConsumerWidget {
             border: true,
             child: AppEmptyState(
               icon: Icons.receipt_long_outlined,
-              title: 'Belum ada transaksi',
-              message: 'Transaksi terbaru akan muncul di sini.',
+              title: tr('Belum ada transaksi'),
+              message: tr('Transaksi terbaru akan muncul di sini.'),
               compact: true,
             ),
           );
