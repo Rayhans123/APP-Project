@@ -73,13 +73,12 @@ final class WidgetBridge {
     securityChannel.setMethodCallHandler { call, result in
       if call.method == "setSecure" {
         let enabled = (call.arguments as? Bool) ?? false
-        if #available(iOS 17.0, *) {
-          if let window = UIApplication.shared.connectedScenes
-            .compactMap({ $0 as? UIWindowScene })
-            .flatMap({ $0.windows })
-            .first {
-            window.isSecureCaptureProtected = enabled
-          }
+        if let window = UIApplication.shared.connectedScenes
+          .compactMap({ $0 as? UIWindowScene })
+          .flatMap({ $0.windows })
+          .first,
+          window.responds(to: NSSelectorFromString("isSecureCaptureProtected")) {
+          window.setValue(enabled, forKey: "isSecureCaptureProtected")
         }
         result(nil)
       } else {
