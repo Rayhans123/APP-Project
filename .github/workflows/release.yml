@@ -80,8 +80,6 @@ jobs:
           flutter "${args[@]}"
           mkdir -p release
           cp build/app/outputs/flutter-apk/app-release.apk release/finora.apk
-          cp build/app/outputs/flutter-apk/app-release.apk \
-            "release/finora-${{ steps.version.outputs.version }}.apk"
 
       - name: Publish GitHub Release
         env:
@@ -97,7 +95,6 @@ jobs:
           fi
           assets=(
             "release/finora.apk"
-            "release/finora-${VERSION}.apk"
           )
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "${assets[@]}" --clobber
